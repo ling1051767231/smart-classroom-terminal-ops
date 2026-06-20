@@ -1,0 +1,25 @@
+# Runtime data
+logs/
+*.log
+*.csv
+!examples/*.csv
+
+# Binary packages and generated agents
+*.exe
+*.msi
+*.zip
+*.7z
+*.rar
+
+# Local/private config
+.env
+custom_rooms.json
+software_baseline.txt
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+__pycache__/
+*.pyc

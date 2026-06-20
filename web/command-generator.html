@@ -1,0 +1,763 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mesh 下发命令生成器</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e293b'/%3E%3Cpath d='M18 22l10 10-10 10' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Crect x='32' y='40' width='14' height='4' rx='2' fill='white'/%3E%3C/svg%3E">
+  
+  <!-- 统一合并后的深色科幻毛玻璃主题 CSS -->
+  <style>
+    * { box-sizing: border-box; }
+
+    /* 背景基础设置 */
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      background: transparent !important;
+      color: #e2e8f0; /* 全局浅色字体 */
+      min-height: 100vh;
+    }
+    
+    html {
+      background: radial-gradient(circle at center, #11112a 0%, #0a0a1a 100%) !important;
+    }
+
+    #particleCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -999;
+      pointer-events: none;
+    }
+
+    .wrap { max-width: 980px; margin: 0 auto; }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 30px;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.95) !important;
+      text-shadow: 0 0 15px rgba(77, 238, 234, 0.5);
+    }
+
+    /* 核心修改：深色半透明毛玻璃卡片 */
+    .card {
+      background: rgba(15, 23, 42, 0.65); 
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      margin-bottom: 18px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 14px;
+      color: #f8fafc;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    /* 输入框暗黑适配 */
+    input, select, textarea, button { font: inherit; }
+    input[type="text"], input[type="password"], select, textarea, .checklist-box {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.7);
+      color: #f8fafc;
+      transition: border-color 0.2s;
+    }
+    
+    input[type="text"]:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #4deeea;
+    }
+
+    textarea {
+      min-height: 88px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .help {
+      margin-top: 6px;
+      color: #94a3b8;
+      font-size: 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: all 0.2s ease;
+    }
+
+    .primary {
+      background: #2563eb;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+    }
+    .primary:hover { background: #1d4ed8; }
+
+    .secondary {
+      background: rgba(255,255,255,0.1);
+      color: #f1f5f9;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .secondary:hover { background: rgba(255,255,255,0.2); }
+
+    /* 模板区样式适配暗黑 */
+    .template-item { 
+      background: rgba(255,255,255,0.03); 
+      border: 1px solid rgba(255,255,255,0.1); 
+      padding: 12px; 
+      border-radius: 8px; 
+      margin-bottom: 12px;
+    }
+    .template-item label { color: #60a5fa; margin-bottom: 4px; font-size: 15px;}
+    .template-item textarea { 
+      min-height: 40px; 
+      height: 45px; 
+      background: rgba(0,0,0,0.3); 
+      border-color: rgba(255,255,255,0.1); 
+      cursor: pointer;
+      color: #4deeea; /* 荧光青色代码 */
+    }
+    .cheat-sheet { font-size: 13px; color: #94a3b8; line-height: 1.8; margin: 0; padding-left: 20px; }
+
+    .checklist-box {
+      height: 110px;
+      overflow-y: auto;
+    }
+
+    .checklist-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 4px;
+    }
+
+    .checklist-item:hover {
+      background-color: rgba(255,255,255,0.1);
+      border-radius: 4px;
+    }
+
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Mesh 下发命令生成器</h1>
+
+    <div class="card">
+      <div class="title">基础信息</div>
+
+      <div class="grid">
+        <div>
+          <label for="baseUrl">仓库基础地址</label>
+          <input type="text" id="baseUrl" value="http://YOUR_SERVER_IP:8080" onchange="fetchFiles(); generate();" />
+        </div>
+        <div>
+          <label for="repoFolder">仓库目录</label>
+          <select id="repoFolder" style="background-color: #1e293b;" onchange="fetchFiles(); generate();">
+            <option value="02-Software">02-Software</option>
+            <option value="03-Scripts">03-Scripts</option>
+            <option value="04-Docs">04-Docs</option>
+            <option value="01-Agents">01-Agents</option>
+            <option value="">自定义 (根目录)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid" style="margin-top:16px;">
+        <div>
+          <label>选择仓库文件 <span id="fetchStatus" style="font-size:12px; font-weight:normal; margin-left:8px;"></span></label>
+          <div class="checklist-box" id="fileChecklist">
+             <div style="color:#94a3b8; font-size:13px;">-- 正在加载服务器文件 --</div>
+          </div>
+        </div>
+  
+        <div>
+          <label for="targetType">投放位置</label>
+          <select id="targetType" style="background-color: #1e293b;" onchange="generate()">
+            <option value="desktop">公共桌面</option>
+            <option value="droot">D:\ 根目录</option>
+          </select>
+    
+          <label for="desktopPath" style="margin-top:16px;">公共桌面路径</label>
+          <input type="text" id="desktopPath" value="C:\Users\Public\Desktop" oninput="generate()" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" onclick="generate()">生成命令</button>
+        <button class="secondary" onclick="copyText('downloadOut')">复制下发</button>
+        <button class="secondary" onclick="copyText('downloadRunOut')">复制下发+运行</button>
+        <button class="secondary" onclick="copyText('runOut')">复制运行</button>
+        <button class="secondary" onclick="copyText('deleteOut')">复制删除</button>
+        <button class="secondary" onclick="copyText('killOut')">复制故障中止</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="title">生成结果</div>
+
+      <label for="fullUrl">最终下载 URL</label>
+      <textarea id="fullUrl" readonly></textarea>
+
+      <label for="targetPath" style="margin-top:16px;">最终落地路径</label>
+      <textarea id="targetPath" readonly></textarea>
+
+      <label for="downloadOut" style="margin-top:16px;">下发命令</label>
+      <textarea id="downloadOut" readonly style="color: #4deeea;"></textarea>
+
+      <label for="downloadRunOut" style="margin-top:16px;">下发后运行命令</label>
+      <textarea id="downloadRunOut" readonly style="color: #4deeea;"></textarea>
+
+      <label for="runOut" style="margin-top:16px;">运行命令</label>
+      <textarea id="runOut" readonly></textarea>
+
+      <label for="deleteOut" style="margin-top:16px;">删除已下发文件命令</label>
+      <textarea id="deleteOut" readonly></textarea>
+
+      <label for="killOut" style="margin-top:16px;">故障中止命令（在远程终端运行）</label>
+      <textarea id="killOut" readonly style="color: #fb7185;"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="title">✨ 自动化运维与场景模板</div>
+      <div style="background-color: rgba(239, 68, 68, 0.2); color: #fca5a5; border-left: 4px solid #ef4444; padding: 10px; margin-bottom: 15px; font-size: 14px; font-weight: bold;">
+        ⚠️ 规范要求：本页面生成的所有命令，在 MeshCentral 中均必须选择【Windows 命令提示】+【以用户身份运行】执行！
+      </div>
+
+      <div class="template-item" style="border-left: 4px solid #f59e0b;">
+        <label style="color:#fbbf24;">🛡️ 影子卫士 (Shadow Defender) 模式切换</label>
+        <div class="help" style="margin-top:0; margin-bottom:8px;">工作流：先执行退出并重启 ➔ 等待终端上线 ➔ 执行上方静默安装 ➔ 再执行开启并重启。</div>
+        
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px; background: rgba(0,0,0,0.3); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+          <span style="font-size: 13px; color: #cbd5e1; font-weight: bold;">🔑 管理密码：</span>
+          <div style="position: relative; width: 220px;">
+            <input type="password" id="sdPassword" value="" oninput="generateSDCmd()" placeholder="如果无密码请留空..." style="width: 100%; padding: 6px 30px 6px 10px; margin: 0; height: 32px; font-size: 14px; background: rgba(255,255,255,0.1);" />
+            <span id="sdEyeIcon" onclick="toggleSDPassword()" style="position: absolute; right: 8px; top: 6px; cursor: pointer; user-select: none; font-size: 16px;">👁️</span>
+          </div>
+          <span style="font-size: 12px; color: #34d399;">(点击文本框复制即可带上明文密码)</span>
+        </div>
+
+        <label style="font-size: 13px; color: #94a3b8; display: block; margin-top: 10px;">1. 退出 C 盘保护模式并重启电脑：</label>
+        <textarea readonly onclick="copyText('sdExitOut')" oncopy="overrideCopy(event, 'sdExitOut')" id="sdExitOut" style="margin:0; height: 42px;">"C:\Program Files\Shadow Defender\CmdTool.exe" /exit:C /reboot</textarea>
+
+        <label style="font-size: 13px; color: #94a3b8; display: block; margin-top: 10px;">2. 开启 C 盘保护模式并重启电脑：</label>
+        <textarea readonly onclick="copyText('sdEnterOut')" oncopy="overrideCopy(event, 'sdEnterOut')" id="sdEnterOut" style="margin:0; height: 42px;">"C:\Program Files\Shadow Defender\CmdTool.exe" /enter:C /reboot</textarea>
+      </div>
+
+      <div class="template-item" style="border-left: 4px solid #10b981;">
+        <label style="color:#34d399;">🚀 智能静默安装命令 (自动匹配，仅供参考)</label>
+        <div class="help" style="margin-top:0; margin-bottom:8px;">说明：根据你在上方勾选的文件，自动生成正确的静默安装命令（已内置示例聊天软件等规则）。</div>
+        <textarea readonly onclick="copyText('silentInstallOut')" id="silentInstallOut" placeholder="勾选上方安装包文件后，这里会自动生成..."></textarea>
+      </div>
+
+      <div class="template-item" style="border-left: 4px solid #8b5cf6;">
+        <label style="color:#a78bfa;">📊 软件状态审查 (Z盘一键日志生成)</label>
+        <textarea readonly onclick="copyText('statusCheckOut')" id="statusCheckOut">powershell -NoProfile -Command "$u0='http://YOUR_SERVER_IP:8080/02-Software/Scout.exe'; $d0='C:\Users\Public\Desktop\Scout.exe'; (New-Object Net.WebClient).DownloadFile($u0,$d0)" && explorer.exe "C:\Users\Public\Desktop\Scout.exe" & ping 127.0.0.1 -n 16 >nul & del C:\Users\Public\Desktop\Scout.exe</textarea>
+      </div>
+
+      <div class="template-item">
+        <label>🌐 一键打开网页</label>
+        <div style="display: flex; gap: 10px;">
+          <input type="text" id="webUrlInput" value="http://YOUR_SERVER_IP:8080/clock.html" oninput="generateWebCmd()" style="flex:1; margin:0;" placeholder="填入网址..." />
+          <textarea id="webUrlOut" readonly onclick="copyText('webUrlOut')" style="flex:2; margin:0; height: 42px;" placeholder="生成结果..."></textarea>
+        </div>
+      </div>
+
+      <div class="template-item">
+        <label>⌨️ 一键发送键盘按键 (如 F11 全屏)</label>
+        <div style="display: flex; gap: 10px;">
+          <input type="text" id="keyInput" value="{F11}" oninput="generateKeyCmd()" style="flex:1; margin:0;" placeholder="填入按键代码..." />
+          <textarea id="keyOut" readonly onclick="copyText('keyOut')" style="flex:2; margin:0; height: 42px;" placeholder="生成结果..."></textarea>
+        </div>
+      </div>
+
+      <div class="template-item">
+        <label>🌧️ 示例教学插件全自动安装 (Z盘脚本调度)</label>
+        <textarea readonly onclick="copyText('rainOut')" id="rainOut">powershell -NoProfile -Command "iex (irm 'http://YOUR_SERVER_IP:8080/03-Scripts/rain.ps1')"</textarea>
+      </div>
+
+      <div class="template-item" style="background: rgba(0,0,0,0.2); border: none;">
+        <label style="color:#cbd5e1;">💡 常见软件静默安装参数参考</label>
+        <ul class="cheat-sheet">
+          <li><b>示例聊天软件、QQ、网盘、火绒 (NSIS)</b>：大写 <code>/S</code></li>
+          <li><b>WPS、ToDesk (Inno Setup)</b>：<code>/VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code></li>
+          <li><b>运行库、MSI格式</b>：<code>/qn /norestart</code></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.onerror = function(message, source, lineno, colno, error) {
+      alert("网页脚本发生错误: " + message + "\n位于第 " + lineno + " 行\n列: " + colno);
+      return false;
+    };
+
+    var realSdExitCmd = '"C:\\Program Files\\Shadow Defender\\CmdTool.exe" /exit:C /reboot';
+    var realSdEnterCmd = '"C:\\Program Files\\Shadow Defender\\CmdTool.exe" /enter:C /reboot';
+
+    function toggleSDPassword() {
+      var pwdInput = document.getElementById('sdPassword');
+      var eyeIcon = document.getElementById('sdEyeIcon');
+      if (pwdInput.type === 'password') {
+        pwdInput.type = 'text';
+        eyeIcon.innerText = '🙈';
+      } else {
+        pwdInput.type = 'password';
+        eyeIcon.innerText = '👁️';
+      }
+    }
+
+    function generateSDCmd() {
+      var pwd = document.getElementById('sdPassword').value.trim();
+      var exitBase = '"C:\\Program Files\\Shadow Defender\\CmdTool.exe" /exit:C /reboot';
+      var enterBase = '"C:\\Program Files\\Shadow Defender\\CmdTool.exe" /enter:C /reboot';
+
+      if (pwd) {
+        realSdExitCmd = exitBase.replace('/exit:C', '/pwd:' + pwd + ' /exit:C');
+        realSdEnterCmd = enterBase.replace('/enter:C', '/pwd:' + pwd + ' /enter:C');
+        var maskedPwd = '*'.repeat(pwd.length);
+        document.getElementById('sdExitOut').value = exitBase.replace('/exit:C', '/pwd:' + maskedPwd + ' /exit:C');
+        document.getElementById('sdEnterOut').value = enterBase.replace('/enter:C', '/pwd:' + maskedPwd + ' /enter:C');
+      } else {
+        realSdExitCmd = exitBase;
+        realSdEnterCmd = enterBase;
+        document.getElementById('sdExitOut').value = exitBase;
+        document.getElementById('sdEnterOut').value = enterBase;
+      }
+    }
+
+    // 智能匹配词库里已经完美涵盖了 wechat
+    var silentInstallRules = [
+      { keywords:["wechat", "wechatwin", "示例聊天软件"], param: "/S", name: "示例聊天软件" },
+      { keywords:["rain", "rainclassroom", "示例教学插件"], param: "/S", name: "示例教学插件" },
+      { keywords: ["ExampleMediaApp", "示例媒体软件", "b站"], param: "/S", name: "示例媒体软件" },
+      { keywords: ["qq", "qqsetup"], param: "/S", name: "QQ" },
+      { keywords: ["wps", "wpsoffice"], param: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", name: "WPS" },
+      { keywords: ["huorong", "sysdiag", "火绒"], param: "/S", name: "火绒安全" },
+      { keywords: ["netease", "cloudmusic", "wangyiyun", "网易云", "网易"], param: "/S", name: "网易云音乐" }
+    ];
+
+    function getSilentParamByFileName(fileName) {
+      var lowerName = fileName.toLowerCase();
+      for (var i = 0; i < silentInstallRules.length; i++) {
+        var rule = silentInstallRules[i];
+        for (var j = 0; j < rule.keywords.length; j++) {
+          if (lowerName.indexOf(rule.keywords[j].toLowerCase()) !== -1) {
+            return { param: rule.param, name: rule.name };
+          }
+        }
+      }
+      return { param: "", name: "未知软件" };
+    }
+
+    function buildSilentInstallCmd(outPath, fileName) {
+      var result = getSilentParamByFileName(fileName);
+      var lower = fileName.toLowerCase();
+      if (lower.indexOf(".msi") !== -1 && lower.indexOf(".msi") === lower.length - 4) {
+        return "Start-Process msiexec -ArgumentList '/i \\\"" + outPath + "\\\" /qn /norestart' -Wait";
+      }
+      if (!result.param) {
+        return "Write-Host '跳过: " + fileName + " (未配置静默参数)'";
+      }
+      return "Start-Process '" + outPath + "' -ArgumentList '" + result.param + "' -Wait";
+    }
+
+    function fetchFiles() {
+      var baseUrl = document.getElementById('baseUrl').value.trim();
+      var repoFolder = document.getElementById('repoFolder').value;
+      var statusEl = document.getElementById('fetchStatus');
+      var checklist = document.getElementById('fileChecklist');
+
+      if (!baseUrl) return;
+
+      statusEl.innerText = '(📡 拉取中...)';
+      statusEl.style.color = '#60a5fa';
+
+      var folderUrl = trimSlash(baseUrl);
+      if(repoFolder !== "") folderUrl += '/' + repoFolder;
+      folderUrl += '/';
+
+      fetch(folderUrl)
+        .then(function(res) {
+          if (!res.ok) throw new Error('网络请求失败');
+          return res.text();
+        })
+        .then(function(html) {
+          var parser = new DOMParser();
+          var doc = parser.parseFromString(html, 'text/html');
+          var links = doc.querySelectorAll('a');
+          var count = 0;
+          var boxesHtml = '';
+    
+          for (var i = 0; i < links.length; i++) {
+            var href = links[i].getAttribute('href');
+            if (href && href !== '../' && href.indexOf('/', href.length - 1) === -1) {
+              var decoded = decodeURIComponent(href);
+              boxesHtml += '<label class="checklist-item"><input type="checkbox" value="' + decoded + '" onchange="generate()">' + decoded + '</label>';
+              count++;
+            }
+          }
+    
+          if(count === 0) {
+             checklist.innerHTML = '<div style="color:#ef4444; font-size:13px;">⚠️ 目录为空</div>';
+          } else {
+             checklist.innerHTML = boxesHtml;
+          }
+    
+          statusEl.innerText = '(✅ 已读取 ' + count + ' 个文件)';
+          statusEl.style.color = '#34d399';
+          generate(); 
+        })
+        .catch(function(err) {
+          console.error(err);
+          checklist.innerHTML = '<div style="color:#ef4444; font-size:13px;">⚠️ 无法连接服务器拉取文件</div>';
+          statusEl.innerText = '(⚠️ 离线状态)';
+          statusEl.style.color = '#ef4444';
+          generate();
+        });
+    }
+
+    function trimSlash(s) { return s.replace(/\/+$/, ''); }
+
+    function joinUrl(base, folder, file) {
+      base = trimSlash(base.trim());
+      folder = folder.trim();
+      file = file.trim().replace(/^\/+/, '');
+      if (!folder) return base + '/' + file;
+      return base + '/' + folder.replace(/^\/+|\/+$/g, '') + '/' + file;
+    }
+
+    function getFileName(path) {
+      var fixed = path.replace(/\\/g, '/');
+      var parts = fixed.split('/');
+      return parts[parts.length - 1];
+    }
+
+    function buildTargetPath(targetType, desktopPath, fileName) {
+      if (targetType === 'desktop') {
+        return desktopPath.replace(/[\\\/]+$/, '') + '\\' + fileName;
+      }
+      return 'D:\\' + fileName;
+    }
+
+    function sq(str) { return String(str).replace(/'/g, "''"); }
+    function dq(str) { return String(str).replace(/"/g, '\\"'); }
+
+    function generateWebCmd() {
+       var wUrl = document.getElementById('webUrlInput').value.trim();
+       if(wUrl) {
+           document.getElementById('webUrlOut').value = 'explorer.exe "' + dq(wUrl) + '"';
+       } else {
+           document.getElementById('webUrlOut').value = "";
+       }
+    }
+
+    function generateKeyCmd() {
+       var keyStr = document.getElementById('keyInput').value.trim();
+       if(keyStr) {
+           document.getElementById('keyOut').value = 'powershell -WindowStyle Hidden -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys(\'' + sq(keyStr) + '\')"';
+       } else {
+           document.getElementById('keyOut').value = "";
+       }
+    }
+
+    function generate() {
+      var baseUrl = document.getElementById('baseUrl').value.trim();
+      var repoFolder = document.getElementById('repoFolder').value;
+      var targetType = document.getElementById('targetType').value;
+      var desktopPath = document.getElementById('desktopPath').value.trim();
+
+      var killCmd = 'taskkill /F /T /IM powershell.exe & taskkill /F /T /IM pwsh.exe & taskkill /F /T /IM cmd.exe & taskkill /F /T /IM wscript.exe & taskkill /F /T /IM cscript.exe';
+      document.getElementById('killOut').value = killCmd;
+
+      var checkboxes = document.querySelectorAll('#fileChecklist input[type="checkbox"]:checked');
+      var selectedFiles = [];
+      for (var i = 0; i < checkboxes.length; i++) {
+        selectedFiles.push(checkboxes[i].value);
+      }
+
+      if (selectedFiles.length === 0) {
+        document.getElementById('fullUrl').value = '';
+        document.getElementById('targetPath').value = '';
+        document.getElementById('downloadOut').value = '';
+        document.getElementById('downloadRunOut').value = '';
+        document.getElementById('runOut').value = '';
+        document.getElementById('deleteOut').value = '';
+        document.getElementById('silentInstallOut').value = ''; 
+        return;
+      }
+
+      var downloadCmds = [];
+      var silentCmds =[]; 
+      var runCmds =[];
+      var delCmds =[];
+      var fullUrls =[];
+      var targetPaths =[];
+
+      for (var i = 0; i < selectedFiles.length; i++) {
+          var file = selectedFiles[i];
+          var fileName = getFileName(file);
+          var url = joinUrl(baseUrl, repoFolder, file);
+          var outPath = buildTargetPath(targetType, desktopPath, fileName);
+
+          fullUrls.push(url);
+          targetPaths.push(outPath);
+
+          var uVar = "$u" + i;
+          var dVar = "$d" + i;
+          downloadCmds.push(uVar + "='" + sq(url) + "'; " + dVar + "='" + sq(outPath) + "'; (New-Object Net.WebClient).DownloadFile(" + uVar + "," + dVar + ")");
+
+          silentCmds.push(buildSilentInstallCmd(outPath, fileName));
+          runCmds.push('explorer.exe "' + dq(outPath) + '"');
+          delCmds.push('del /f /q "' + dq(outPath) + '"');
+      }
+
+      var finalDownloadCmd = 'powershell -NoProfile -Command "' + downloadCmds.join('; ') + '"';
+      var finalRunCmd = runCmds.join('\n'); 
+      var finalDelCmd = delCmds.join(' & ');
+      var finalSilentCmd = 'powershell -NoProfile -Command "' + silentCmds.join('; ') + '"'; 
+
+      document.getElementById('fullUrl').value = fullUrls.join('\n');
+      document.getElementById('targetPath').value = targetPaths.join('\n');
+      document.getElementById('downloadOut').value = finalDownloadCmd;
+      document.getElementById('runOut').value = finalRunCmd;
+      document.getElementById('deleteOut').value = finalDelCmd;
+      document.getElementById('silentInstallOut').value = finalSilentCmd; 
+
+      if (selectedFiles.length === 1) {
+          document.getElementById('downloadRunOut').value = finalDownloadCmd + ' && ' + runCmds[0];
+      } else {
+          var dlInstallParts = [];
+          for (var i = 0; i < selectedFiles.length; i++) {
+              var file = selectedFiles[i];
+              var fileName = getFileName(file);
+              var url = joinUrl(baseUrl, repoFolder, file);
+              var outPath = buildTargetPath(targetType, desktopPath, fileName);
+              dlInstallParts.push("(New-Object Net.WebClient).DownloadFile('" + sq(url) + "','" + sq(outPath) + "')");
+              dlInstallParts.push(buildSilentInstallCmd(outPath, fileName));
+          }
+          document.getElementById('downloadRunOut').value = 'powershell -NoProfile -Command "' + dlInstallParts.join('; ') + '"';
+      }
+    }
+
+    function overrideCopy(e, id) {
+      e.preventDefault();
+      var textToCopy = "";
+      if (id === 'sdExitOut') textToCopy = realSdExitCmd;
+      if (id === 'sdEnterOut') textToCopy = realSdEnterCmd;
+      
+      if (e.clipboardData) {
+        e.clipboardData.setData('text/plain', textToCopy);
+      } else if (window.clipboardData) {
+        window.clipboardData.setData('Text', textToCopy);
+      }
+    }
+
+    function copyText(id) {
+      var el = document.getElementById(id);
+      var textToCopy = el.value;
+      if(!textToCopy) return;
+
+      if (id === 'sdExitOut') textToCopy = realSdExitCmd;
+      if (id === 'sdEnterOut') textToCopy = realSdEnterCmd;
+
+      el.select();
+      el.setSelectionRange(0, 999999);
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(textToCopy).catch(function() {
+          fallbackCopyText(textToCopy, el);
+        });
+      } else {
+        fallbackCopyText(textToCopy, el);
+      }
+    }
+
+    function fallbackCopyText(text, originalEl) {
+      var textArea = document.createElement("textarea");
+      textArea.value = text;
+      textArea.style.top = "0";
+      textArea.style.left = "0";
+      textArea.style.position = "fixed";
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      try { document.execCommand('copy'); } catch (err) { alert('复制失败，请手动复制'); }
+      document.body.removeChild(textArea);
+      if (originalEl) { originalEl.focus(); originalEl.select(); originalEl.setSelectionRange(0, 999999); }
+    }
+
+    fetchFiles();
+    generateWebCmd();
+    generateKeyCmd();
+    generateSDCmd(); 
+  </script>
+
+  <!-- 粒子特效代码保持不变 -->
+  <canvas id="particleCanvas"></canvas>
+  <script>
+    (function() {
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+        const mouse = { x: null, y: null };
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 1.5 + 1;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 0.4 + 0.2; 
+                this.baseVx = Math.cos(angle) * speed;
+                this.baseVy = Math.sin(angle) * speed;
+                this.pullX = 0;
+                this.pullY = 0;
+            }
+            update() {
+                if (mouse.x !== null) {
+                    let dx = mouse.x - this.x;
+                    let dy = mouse.y - this.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 200 && dist > 2) {
+                        let force = (200 - dist) / 200; 
+                        this.pullX += (dx / dist) * force * 0.08; 
+                        this.pullY += (dy / dist) * force * 0.08;
+                    }
+                }
+                this.pullX *= 0.96;
+                this.pullY *= 0.96;
+                let totalVx = this.baseVx + this.pullX;
+                let totalVy = this.baseVy + this.pullY;
+                let currentSpeed = Math.sqrt(totalVx * totalVx + totalVy * totalVy);
+                if (currentSpeed > 3.5) {
+                    totalVx = (totalVx / currentSpeed) * 3.5;
+                    totalVy = (totalVy / currentSpeed) * 3.5;
+                    this.pullX = totalVx - this.baseVx;
+                    this.pullY = totalVy - this.baseVy;
+                }
+                this.x += totalVx;
+                this.y += totalVy;
+                if (this.x < 0) { this.x = 0; this.baseVx *= -1; this.pullX *= -0.5; }
+                if (this.x > width) { this.x = width; this.baseVx *= -1; this.pullX *= -0.5; }
+                if (this.y < 0) { this.y = 0; this.baseVy *= -1; this.pullY *= -0.5; }
+                if (this.y > height) { this.y = height; this.baseVy *= -1; this.pullY *= -0.5; }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(224, 255, 255, 0.7)';
+                ctx.fill();
+            }
+        }
+        function init() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            particles = [];
+            let numParticles = Math.floor((width * height) / 16000);
+            numParticles = Math.min(Math.max(numParticles, 50), 80);
+            for (let i = 0; i < numParticles; i++) { particles.push(new Particle()); }
+        }
+        function drawLines() {
+            let connectionsCount = new Array(particles.length).fill(0);
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    if (connectionsCount[i] >= 4 || connectionsCount[j] >= 4) continue;
+                    let dx = particles[i].x - particles[j].x;
+                    let dy = particles[i].y - particles[j].y;
+                    let distSq = dx * dx + dy * dy;
+                    if (distSq < 10000) { 
+                        let actualDist = Math.sqrt(distSq);
+                        connectionsCount[i]++;
+                        connectionsCount[j]++;
+                        let opacity = 1 - (actualDist / 100);
+                        ctx.strokeStyle = `rgba(77, 238, 234, ${opacity * 0.6})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            if (mouse.x !== null) {
+                let mouseLines = [];
+                for (let i = 0; i < particles.length; i++) {
+                    let p = particles[i];
+                    let dx = mouse.x - p.x;
+                    let dy = mouse.y - p.y;
+                    let distSq = dx * dx + dy * dy;
+                    if (distSq < 22500) { mouseLines.push({ p, dist: Math.sqrt(distSq) }); }
+                }
+                mouseLines.sort((a, b) => a.dist - b.dist);
+                let topLines = mouseLines.slice(0, 5); 
+                for (let item of topLines) {
+                    let opacity = 1 - (item.dist / 150);
+                    ctx.strokeStyle = `rgba(200, 255, 255, ${opacity * 0.8})`;
+                    ctx.lineWidth = 0.8;
+                    ctx.beginPath();
+                    ctx.moveTo(mouse.x, mouse.y);
+                    ctx.lineTo(item.p.x, item.p.y);
+                    ctx.stroke();
+                }
+            }
+        }
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            drawLines();
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+        window.addEventListener('resize', init);
+        window.addEventListener('mousemove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+        window.addEventListener('mouseout', () => { mouse.x = null; mouse.y = null; });
+        window.addEventListener('touchstart', (e) => { mouse.x = e.touches[0].clientX; mouse.y = e.touches[0].clientY; }, {passive: true});
+        window.addEventListener('touchmove', (e) => { mouse.x = e.touches[0].clientX; mouse.y = e.touches[0].clientY; }, {passive: true});
+        window.addEventListener('touchend', () => { mouse.x = null; mouse.y = null; });
+        init();
+        animate();
+    })();
+  </script>
+</body>
+</html>
