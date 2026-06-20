@@ -2,9 +2,21 @@
 
 智慧教室终端批量运维与软件版本审查平台。
 
-这是一个脱敏后的项目样例，用于展示如何基于 MeshCentral、内网文件服务、轻量 Python API 和 Windows 客户端脚本，实现教室终端的软件分发、版本审查、状态报表与批量更新 SOP。
+这是一个脱敏后的真实场景项目样例，用于展示如何基于 MeshCentral、内网文件服务、轻量 Python API、Windows C# 客户端和 Web 命令生成器，实现教室终端的软件分发、版本审查、状态报表与批量更新 SOP。
 
 > 本仓库不包含真实单位名称、内网地址、MeshAgent 安装包、商业软件安装包、真实日志或真实拓扑图。所有 IP、终端名和软件名均已替换为示例值。
+
+## Project Value
+
+在多媒体教室、培训机房、智慧教室等场景中，终端数量多、软件版本不一致、现场更新窗口短、操作人员技术水平参差不齐。这个项目的目标是把原本依赖人工经验的终端维护流程，整理成可复制、可审查、可交付的工具链：
+
+- 批量下发软件与脚本，减少逐台登录操作
+- 自动采集软件版本和安装日期，形成状态报表
+- 根据基准版本判断缺失、落后、达标、领先
+- 将复杂命令封装为 Web 表单和一键复制流程
+- 将批量更新步骤沉淀为 SOP，便于交接和复盘
+
+这个项目可以作为 IT 自动化、AI 应用实施、Dify/RAG 知识库落地的业务底座。后续可将 SOP、故障案例和软件状态报表接入知识库，形成“智慧教室 AI 运维助手”。
 
 ## Features
 
@@ -19,14 +31,16 @@
 ## Architecture
 
 ```text
-Admin Browser
-  -> web/command-generator.html
-  -> MeshCentral remote command
-  -> Classroom Windows terminals
-  -> src/scout.cs collects installed software versions
-  -> src/server.py receives JSON reports
-  -> examples/software_status_report.example.csv
+Operator
+  -> Web command generator
+  -> MeshCentral remote command execution
+  -> Windows classroom terminals
+  -> Scout client scans installed software
+  -> Python receiver stores status report
+  -> CSV report supports update decisions
 ```
+
+See [docs/architecture.md](docs/architecture.md) for the detailed architecture and data flow.
 
 ## Repository Structure
 
@@ -41,6 +55,9 @@ web/
   clock.html                             # Browser clock page example
 docs/
   batch-update-sop.md                    # Batch update SOP
+  architecture.md                        # Architecture and workflow
+  demo-flow.md                           # Demo script for interviews
+  resume-summary.md                      # Resume-ready project summary
 examples/
   software_baseline.example.txt          # Version baseline example
   software_status_report.example.csv     # Sanitized report example
@@ -76,6 +93,8 @@ This project is designed as a practical implementation case for IT automation an
 - Designing a command generation tool for non-developer operators
 - Preparing operational documents that can later be connected to a Dify/RAG knowledge base
 
+For resume wording, see [docs/resume-summary.md](docs/resume-summary.md).
+
 ## Security Notes
 
 - Do not publish real MeshAgent installers.
@@ -86,4 +105,3 @@ This project is designed as a practical implementation case for IT automation an
 ## MeshCentral
 
 MeshCentral is an open-source remote monitoring and management project licensed under Apache 2.0. This repository does not include MeshCentral source code; it only demonstrates a workflow built around MeshCentral command execution.
-
