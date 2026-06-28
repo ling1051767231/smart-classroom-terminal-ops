@@ -1,51 +1,17 @@
 # Resume Summary
 
-## Project Name
+## Project
 
-Smart Classroom Terminal Batch Operations and Software Version Audit Platform
+智慧教室终端运维与 AI 排障平台
 
-## One-Line Summary
+## Tech Stack
 
-Built a lightweight smart classroom terminal operations toolkit using MeshCentral, C#, Python, and web-based command generation to support batch software deployment, software version auditing, and standardized update SOPs.
+Dify Workflow, RAG, Prompt Engineering, HTML/CSS/JavaScript, Python HTTP API, Docker/Linux deployment, MeshCentral, C# Scout client, CSV reporting.
 
 ## Resume Bullets
 
-- Built a smart classroom terminal operations toolkit around MeshCentral, supporting remote command execution, software distribution, version inspection, and batch update workflows.
-- Developed a C# Scout client to scan Windows registry uninstall keys, collect software versions and install dates, and submit inventory data to a Python receiver via HTTP POST.
-- Developed a Python receiver service to validate JSON reports, compare current software versions with baseline versions, and generate CSV status reports for missing, outdated, compliant, and ahead versions.
-- Built a web-based command generator that converts file selection and operation choices into reusable MeshCentral commands, reducing manual command-line errors during batch deployment.
-- Wrote a batch update SOP covering protection-disable, file distribution, silent installation, cleanup, and protection-restore steps, improving repeatability and handover quality.
-- Sanitized the project for public portfolio use by replacing organization names, internal IPs, real logs, installers, and topology diagrams with examples.
-
-## Chinese Resume Version
-
-项目名称：智慧教室终端批量运维与软件版本审查平台
-
-项目描述：
-
-基于 MeshCentral、Python、C#、HTML/JS 搭建智慧教室终端批量运维工具链，用于教室终端软件分发、版本审查、状态报表生成和批量更新 SOP 标准化。
-
-项目亮点：
-
-- 基于 MeshCentral 实现终端远程命令下发，支持批量下载、静默安装、清理和巡检流程。
-- 开发 C# Scout 客户端，扫描 Windows 注册表中的软件版本和安装日期，并通过 HTTP POST 上报。
-- 开发 Python 数据接收服务，根据基准版本自动判断软件缺失、版本落后、版本达标或版本领先，并生成 CSV 状态表。
-- 开发 Web 命令生成器，将复杂的批量运维命令封装为可选择、可复制的操作流程，降低人工误操作。
-- 编写批量更新 SOP，将解除保护、下发文件、静默安装、清理、恢复保护等步骤标准化，方便交接和复盘。
-
-## Portfolio Positioning
-
-This project is best positioned as:
-
-- IT automation project
-- AI implementation business foundation
-- Smart classroom operations toolkit
-- Windows terminal inventory and deployment project
-- MeshCentral-based batch operations workflow
-
-It should not be positioned as:
-
-- Pure frontend project
-- Pure algorithm or LLM project
-- Commercial off-the-shelf product
-
+- 将高校智慧教室一线运维经验整理为网络、音频、显示、录播、使用指导等专项知识库，并通过 Dify Workflow 实现故障分类、条件分支、RAG 检索和标准化回答。
+- 设计 OPS CENTER 运维控制台，整合教室地图、知识库与 SOP、故障排查指南、硬件拓扑、Mesh 命令生成器、软件版本审查和 AI 排障入口。
+- 编写 C# Scout 终端审查程序与 Python 数据接收服务，采集终端软件版本并生成 CSV 状态表，用于判断缺失、落后、达标、领先。
+- 设计 MeshCentral 批量运维命令生成流程，支持软件下载、静默安装、运行、清理、状态审查等常见操作，降低重复远程处理成本。
+- 完成项目脱敏、README、演示视频和测试材料整理，可作为 AI 应用实施 / Dify 实施 / 教育信息化运维项目案例展示。

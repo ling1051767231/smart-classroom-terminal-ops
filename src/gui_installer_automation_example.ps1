@@ -1,5 +1,5 @@
-﻿# ============================================================
-# 示例教学插件 GUI 安装自动化脚本
+# ============================================================
+# 雨课堂全校静默下发 - 假期稳定性加强版 (V3.8 终极破局版)
 # 核心优化：结合绝对制导快捷键 (Alt+N/I) 与进度条 2 分钟硬等待
 # ============================================================
 
@@ -9,10 +9,10 @@ $MaxRetries = 60
 
 # --- 1. 动态获取安装包 ---
 $InstallDir = "C:\Users\Public\Desktop"
-$InstallerFile = Get-ChildItem -Path $InstallDir -Filter "ExampleAppInstaller*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$InstallerFile = Get-ChildItem -Path $InstallDir -Filter "RainClassroom*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
 if ($null -eq $InstallerFile) {
-    Write-Host "!!! 错误：在 $InstallDir 下找不到任何以 ExampleAppInstaller 开头的安装包"
+    Write-Host "!!! 错误：在 $InstallDir 下找不到任何以 RainClassroom 开头的安装包"
     Exit 1
 }
 
@@ -21,13 +21,13 @@ Write-Host ">>> [匹配成功] 将使用最新安装包: $installer"
 
 # --- 2. 关闭干扰进程 ---
 Write-Host ">>> 清理旧进程与可能占用文件的软件..."
-Get-Process -Name POWERPNT, wpp, wps, ExampleAppInstaller*, WeChat* -ErrorAction SilentlyContinue | ForEach-Object {
+Get-Process -Name POWERPNT, wpp, wps, RainClassroom*, WeChat* -ErrorAction SilentlyContinue | ForEach-Object {
     Try { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } Catch {}
 }
 Start-Sleep -Seconds 5
 
 # --- 3. 启动安装程序 ---
-Write-Host ">>> 启动示例教学插件安装程序..."
+Write-Host ">>> 启动雨课堂安装程序..."
 $p = Start-Process -FilePath $installer -PassThru
 $ws = New-Object -ComObject WScript.Shell
 
@@ -97,4 +97,4 @@ while ($FinishTries -lt 5) {
 Start-Sleep -Seconds 5
 Try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } Catch {}
 
-Write-Host ">>> [部署成功] 脚本运行完毕，示例教学插件已安装。"
+Write-Host ">>> [部署成功] 脚本运行完毕，雨课堂已安装。"

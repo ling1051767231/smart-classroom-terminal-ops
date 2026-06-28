@@ -1,4 +1,4 @@
-﻿import json
+import json
 import threading
 import os
 import datetime
@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 # ==================== 日志配置 ====================
 import logging
 
-LOG_DIR = os.environ.get('OPS_LOG_DIR', '/data/04-Docs')
+LOG_DIR = '/data/04-Docs'
 LOG_FILE = os.path.join(LOG_DIR, 'api_server.log')
 
 logger = logging.getLogger('db-server')

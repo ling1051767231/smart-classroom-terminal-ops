@@ -1,62 +1,69 @@
 # Smart Classroom Terminal Ops
 
-智慧教室终端批量运维与软件版本审查平台。
+智慧教室终端运维与 AI 排障平台。
+这是一个脱敏后的真实场景项目样例，用于展示如何把高校智慧教室的一线运维经验，整理成可演示、可复用、可交付的运维工具链。
 
-这是一个脱敏后的真实场景项目样例，用于展示如何基于 MeshCentral、内网文件服务、轻量 Python API、Windows C# 客户端和 Web 命令生成器，实现教室终端的软件分发、版本审查、状态报表与批量更新 SOP。
+项目覆盖四条主线：
 
-> 本仓库不包含真实单位名称、内网地址、MeshAgent 安装包、商业软件安装包、真实日志或真实拓扑图。所有 IP、终端名和软件名均已替换为示例值。
+- **AI 排障助手**：基于 Dify Workflow / RAG 知识库，将故障问题分类后路由到网络、音频、显示、录播、使用指导等专项知识库。
+- **OPS CENTER 前端控制台**：统一展示教室地图、知识库与 SOP、故障排查指南、硬件拓扑、指令生成中心、AI 排障入口。
+- **MeshCentral 批量运维**：通过 Web 命令生成器生成下载、安装、清理、状态审查等 PowerShell 命令，降低重复操作成本。
+- **Scout 软件版本审查**：通过 C# 终端审查程序采集软件版本，Python 后端接收数据并生成 CSV 状态表，用于判断缺失、落后、达标、领先。
 
-## Project Value
+> 本仓库为公开展示版，不包含真实单位名称、内网地址、API Key、账号密码、MeshAgent 安装包、商业软件安装包、真实日志或真实服务器历史命令。所有 IP、教室号、终端名均已替换为示例值。
 
-在多媒体教室、培训机房、智慧教室等场景中，终端数量多、软件版本不一致、现场更新窗口短、操作人员技术水平参差不齐。这个项目的目标是把原本依赖人工经验的终端维护流程，整理成可复制、可审查、可交付的工具链：
+## Demo
 
-- 批量下发软件与脚本，减少逐台登录操作
-- 自动采集软件版本和安装日期，形成状态报表
-- 根据基准版本判断缺失、落后、达标、领先
-- 将复杂命令封装为 Web 表单和一键复制流程
-- 将批量更新步骤沉淀为 SOP，便于交接和复盘
-
-这个项目可以作为 IT 自动化、AI 应用实施、Dify/RAG 知识库落地的业务底座。后续可将 SOP、故障案例和软件状态报表接入知识库，形成“智慧教室 AI 运维助手”。
-
-## Features
-
-- 基于 MeshCentral 的终端远程管理与批量命令下发流程
-- Web 命令生成器：生成下载、静默安装、清理、巡检等命令
-- Windows Scout 客户端：扫描注册表中的软件版本与安装日期
-- Python 数据接收服务：接收客户端上报并生成软件状态 CSV
-- 软件基准版本对比：识别缺失、落后、达标、领先状态
-- 示例 GUI 安装自动化脚本：处理必须以登录用户身份运行的安装器
-- 批量更新 SOP：覆盖解除保护、下发、安装、清理、恢复保护流程
+- 演示视频：[demo-v1](https://github.com/ling1051767231/smart-classroom-terminal-ops/releases/tag/demo-v1)
+- 推荐演示入口：`web/ops-center.html`
+- AI 排障助手为嵌入式演示入口，真实调用时建议通过后端代理隐藏 Dify API Key。
 
 ## Architecture
 
 ```text
-Operator
-  -> Web command generator
-  -> MeshCentral remote command execution
-  -> Windows classroom terminals
-  -> Scout client scans installed software
-  -> Python receiver stores status report
-  -> CSV report supports update decisions
+Operator / Teacher
+  -> OPS CENTER Web Console
+     -> AI Troubleshooting Assistant
+        -> Dify Workflow / Chatflow
+        -> Fault classification
+        -> RAG knowledge retrieval
+        -> Standardized answer
+
+  -> Mesh Command Generator
+     -> MeshCentral remote command execution
+     -> Windows classroom terminals
+
+  -> Scout Client
+     -> Python receiver service
+     -> CSV software status report
+     -> Version baseline comparison
 ```
 
-See [docs/architecture.md](docs/architecture.md) for the detailed architecture and data flow.
+## Features
+
+- Dify Workflow：故障分类、条件分支、知识库检索、专项回答节点、兜底追问。
+- RAG 知识库：网络、音频、显示、录播、使用指导、科达互联黑板等专项知识沉淀。
+- OPS CENTER：运维入口聚合、故障分类看板、知识库与 SOP、硬件拓扑、考试时钟、AI 排障助手。
+- Mesh 命令生成器：生成软件下载、静默安装、运行、删除、终止故障进程、终端状态审查等命令。
+- Scout 审查链路：C# 客户端采集软件版本，Python HTTP 服务接收并生成软件状态 CSV。
+- Linux / Docker 部署思路：服务按端口拆分，便于放入内网 Linux 服务器统一维护。
 
 ## Repository Structure
 
 ```text
 src/
-  server.py                              # Software report receiver, port 8081
-  db_server.py                           # Simple room metadata API, port 8088
+  server.py                              # Scout software report receiver, port 8081
+  db_server.py                           # Room metadata API example, port 8088
   scout.cs                               # Windows software inventory client
-  gui_installer_automation_example.ps1   # Example GUI installer automation
+  gui_installer_automation_example.ps1   # GUI installer automation example
 web/
+  ops-center.html                        # Sanitized OPS CENTER demo page
   command-generator.html                 # MeshCentral command generator
   clock.html                             # Browser clock page example
 docs/
-  batch-update-sop.md                    # Batch update SOP
   architecture.md                        # Architecture and workflow
-  demo-flow.md                           # Demo script for interviews
+  batch-update-sop.md                    # Batch update SOP
+  demo-flow.md                           # Interview demo script
   resume-summary.md                      # Resume-ready project summary
 examples/
   software_baseline.example.txt          # Version baseline example
@@ -65,9 +72,9 @@ examples/
 
 ## Quick Start
 
-1. Prepare a file server and put your installers/scripts under a public internal path.
-2. Copy `examples/software_baseline.example.txt` to `software_baseline.txt` and edit software names/versions.
-3. Start the receiver service:
+1. Open `web/ops-center.html` in a browser to view the sanitized platform demo.
+2. Open `web/command-generator.html` and replace `YOUR_SERVER_IP` with your internal file server address.
+3. Start the report receiver when testing the Scout workflow:
 
 ```bash
 OPS_LOG_DIR=/data/04-Docs \
@@ -75,33 +82,24 @@ OPS_BASELINE_FILE=/data/03-Scripts/software_baseline.txt \
 python src/server.py
 ```
 
-4. Compile the Scout client on Windows:
+4. Compile Scout on Windows when you need a fresh client:
 
 ```bat
 set OPS_SERVER_IP=YOUR_SERVER_IP
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:Scout.exe src\scout.cs
 ```
 
-5. Open `web/command-generator.html`, replace `YOUR_SERVER_IP`, generate commands, and execute them through MeshCentral.
-
 ## What This Project Demonstrates
 
-This project is designed as a practical implementation case for IT automation and AI application implementation roles:
-
-- Turning scattered classroom operation tasks into a repeatable SOP
-- Building a lightweight inventory and reporting pipeline
-- Designing a command generation tool for non-developer operators
-- Preparing operational documents that can later be connected to a Dify/RAG knowledge base
-
-For resume wording, see [docs/resume-summary.md](docs/resume-summary.md).
+- 能将一线运维经验整理成 SOP、RAG 知识库和可复用工作流。
+- 能使用 Dify 搭建问题分类、知识检索和标准化回答流程。
+- 能用 Python 提供轻量 HTTP 服务，支撑终端上报和前端数据展示。
+- 能围绕 MeshCentral 设计批量运维工具，而不是只停留在手工远程桌面。
+- 能做脱敏整理、README、演示视频和面试讲解材料，具备 AI 应用实施交付意识。
 
 ## Security Notes
 
 - Do not publish real MeshAgent installers.
 - Do not publish commercial software installers.
-- Do not publish internal IP addresses, device names, topology diagrams, logs, or organization names.
-- Use this repository as a sanitized implementation template, not as a production deployment package.
-
-## MeshCentral
-
-MeshCentral is an open-source remote monitoring and management project licensed under Apache 2.0. This repository does not include MeshCentral source code; it only demonstrates a workflow built around MeshCentral command execution.
+- Do not publish internal IP addresses, device names, topology diagrams, logs, accounts, passwords, API keys, or organization names.
+- Keep production `.env`, logs, backup packages, bash history and raw server configs outside the public repository.

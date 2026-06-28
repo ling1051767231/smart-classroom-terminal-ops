@@ -1,4 +1,4 @@
-﻿import json
+import json
 import csv
 import threading
 import os
@@ -10,7 +10,7 @@ lock = threading.Lock()
 # ==================== 日志配置 ====================
 import logging
 
-LOG_DIR = os.environ.get('OPS_LOG_DIR', '/data/04-Docs')
+LOG_DIR = '/data/04-Docs'
 LOG_FILE = os.path.join(LOG_DIR, 'api_server.log')
 
 def setup_logger():
@@ -43,7 +43,7 @@ logger = setup_logger()
 # ==================== 日志配置结束 ====================
 
 def get_standard_versions():
-    config_path = os.environ.get('OPS_BASELINE_FILE', '/data/03-Scripts/software_baseline.txt')
+    config_path = '/data/03-Scripts/学校软件版本基准配置.txt'
     versions = {}
     if not os.path.isfile(config_path):
         return versions
@@ -181,6 +181,8 @@ class SimpleHTTPRequestHandler(BaseHTTPRequestHandler):
 
             pc_name = data.get('ComputerName', 'Unknown')
             software_data = data.get('Software', {})
+            shadow_status = data.get('ShadowDefenderStatus', '未上报')
+            shadow_detail = data.get('ShadowDefenderDetail', '')
 
             logger.info(f"收到来自 {pc_name} 的数据，软件 {len(software_data)} 项")
 
@@ -201,7 +203,7 @@ class SimpleHTTPRequestHandler(BaseHTTPRequestHandler):
                 with open(csv_path, 'a', newline='', encoding='utf-8-sig') as f:
                     writer = csv.writer(f)
                     if not file_exists:
-                        writer.writerow(['电脑名称', '状态', '软件名称', '当前版本', '安装日期', '💡 智能评估'])
+                        writer.writerow(['电脑名称', '状态', '软件名称', '当前版本', '安装日期', '💡 智能评估', '影子卫士状态', '影子卫士详情'])
                     
                     for sw_name in standard_versions.keys():
                         raw_value = software_data.get(sw_name, "未找到安装记录")
@@ -235,7 +237,7 @@ class SimpleHTTPRequestHandler(BaseHTTPRequestHandler):
                                 eval_str = f"🔴 版本落后 (需更新至 {standard_versions[sw_name]})"
                                 sw_ver_str = sw_ver
                             
-                        writer.writerow([pc_name, status, sw_name, sw_ver_str, sw_date, eval_str])
+                        writer.writerow([pc_name, status, sw_name, sw_ver_str, sw_date, eval_str, shadow_status, shadow_detail])
 
             logger.info(f"写入CSV成功: {pc_name}，软件 {len(software_data)} 项")
             
@@ -261,4 +263,3 @@ if __name__ == '__main__':
     logger.info("Receiver started on port 8081...")
     print("Receiver started on port 8081...")
     server.serve_forever()
-

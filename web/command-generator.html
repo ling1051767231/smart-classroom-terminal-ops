@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
@@ -228,7 +228,7 @@
         <button class="secondary" onclick="copyText('downloadRunOut')">复制下发+运行</button>
         <button class="secondary" onclick="copyText('runOut')">复制运行</button>
         <button class="secondary" onclick="copyText('deleteOut')">复制删除</button>
-        <button class="secondary" onclick="copyText('killOut')">复制故障中止</button>
+        <button class="secondary" onclick="copyText('killOut')">复制代理重启</button>
       </div>
     </div>
 
@@ -253,7 +253,7 @@
       <label for="deleteOut" style="margin-top:16px;">删除已下发文件命令</label>
       <textarea id="deleteOut" readonly></textarea>
 
-      <label for="killOut" style="margin-top:16px;">故障中止命令（在远程终端运行）</label>
+      <label for="killOut" style="margin-top:16px;">MeshAgent 代理重启命令（命令通道卡住时使用）</label>
       <textarea id="killOut" readonly style="color: #fb7185;"></textarea>
     </div>
 
@@ -285,13 +285,18 @@
 
       <div class="template-item" style="border-left: 4px solid #10b981;">
         <label style="color:#34d399;">🚀 智能静默安装命令 (自动匹配，仅供参考)</label>
-        <div class="help" style="margin-top:0; margin-bottom:8px;">说明：根据你在上方勾选的文件，自动生成正确的静默安装命令（已内置示例聊天软件等规则）。</div>
+        <div class="help" style="margin-top:0; margin-bottom:8px;">说明：根据你在上方勾选的文件，自动生成正确的静默安装命令（已内置微信等规则）。</div>
         <textarea readonly onclick="copyText('silentInstallOut')" id="silentInstallOut" placeholder="勾选上方安装包文件后，这里会自动生成..."></textarea>
       </div>
 
       <div class="template-item" style="border-left: 4px solid #8b5cf6;">
         <label style="color:#a78bfa;">📊 软件状态审查 (Z盘一键日志生成)</label>
-        <textarea readonly onclick="copyText('statusCheckOut')" id="statusCheckOut">powershell -NoProfile -Command "$u0='http://YOUR_SERVER_IP:8080/02-Software/Scout.exe'; $d0='C:\Users\Public\Desktop\Scout.exe'; (New-Object Net.WebClient).DownloadFile($u0,$d0)" && explorer.exe "C:\Users\Public\Desktop\Scout.exe" & ping 127.0.0.1 -n 16 >nul & del C:\Users\Public\Desktop\Scout.exe</textarea>
+        <div style="display:flex; align-items:center; gap:8px; margin:8px 0; flex-wrap:wrap;">
+          <span style="font-size:13px; color:#cbd5e1; font-weight:bold;">影子卫士密码：</span>
+          <input type="password" id="sdCheckPassword" value="" oninput="generateStatusCheckCmd()" placeholder="留空则只查软件版本" style="width:220px; padding:6px 10px; margin:0; height:32px; font-size:14px; background:rgba(255,255,255,0.1);" />
+          <span style="font-size:12px; color:#94a3b8;">仅用于临时生成 Scout 参数，不保存到页面文件。</span>
+        </div>
+        <textarea readonly onclick="copyText('statusCheckOut')" id="statusCheckOut">powershell -NoProfile -Command "$u='http://YOUR_SERVER_IP:8080/02-Software/Scout.exe'; $d='C:\Users\Public\Desktop\Scout.exe'; (New-Object Net.WebClient).DownloadFile($u,$d); Start-Process -FilePath $d -Wait; Start-Sleep -Seconds 3; Remove-Item -LiteralPath $d -Force"</textarea>
       </div>
 
       <div class="template-item">
@@ -311,15 +316,14 @@
       </div>
 
       <div class="template-item">
-        <label>🌧️ 示例教学插件全自动安装 (Z盘脚本调度)</label>
+        <label>🌧️ 雨课堂全自动安装 (Z盘脚本调度)</label>
         <textarea readonly onclick="copyText('rainOut')" id="rainOut">powershell -NoProfile -Command "iex (irm 'http://YOUR_SERVER_IP:8080/03-Scripts/rain.ps1')"</textarea>
       </div>
 
       <div class="template-item" style="background: rgba(0,0,0,0.2); border: none;">
         <label style="color:#cbd5e1;">💡 常见软件静默安装参数参考</label>
         <ul class="cheat-sheet">
-          <li><b>示例聊天软件、QQ、网盘、火绒 (NSIS)</b>：大写 <code>/S</code></li>
-          <li><b>WPS、ToDesk (Inno Setup)</b>：<code>/VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code></li>
+          <li><b>微信、QQ、WPS、网盘、火绒 (NSIS)</b>：大写 <code>/S</code></li>
           <li><b>运行库、MSI格式</b>：<code>/qn /norestart</code></li>
         </ul>
       </div>
@@ -368,11 +372,11 @@
 
     // 智能匹配词库里已经完美涵盖了 wechat
     var silentInstallRules = [
-      { keywords:["wechat", "wechatwin", "示例聊天软件"], param: "/S", name: "示例聊天软件" },
-      { keywords:["rain", "rainclassroom", "示例教学插件"], param: "/S", name: "示例教学插件" },
-      { keywords: ["ExampleMediaApp", "示例媒体软件", "b站"], param: "/S", name: "示例媒体软件" },
+      { keywords:["wechat", "wechatwin", "微信"], param: "/S", name: "微信" },
+      { keywords:["rain", "rainclassroom", "雨课堂"], param: "/S", name: "雨课堂" },
+      { keywords: ["bili","bilibili", "哔哩哔哩", "b站"], param: "/S", name: "哔哩哔哩" },
       { keywords: ["qq", "qqsetup"], param: "/S", name: "QQ" },
-      { keywords: ["wps", "wpsoffice"], param: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART", name: "WPS" },
+      { keywords: ["wps", "wpsoffice"], param: "/S", name: "WPS" },
       { keywords: ["huorong", "sysdiag", "火绒"], param: "/S", name: "火绒安全" },
       { keywords: ["netease", "cloudmusic", "wangyiyun", "网易云", "网易"], param: "/S", name: "网易云音乐" }
     ];
@@ -501,13 +505,20 @@
        }
     }
 
+    function generateStatusCheckCmd() {
+      var input = document.getElementById('sdCheckPassword');
+      var pwd = input ? input.value.trim() : "";
+      var arg = pwd ? " -ArgumentList '/sdpwd:" + sq(pwd) + "'" : "";
+      document.getElementById('statusCheckOut').value = 'powershell -NoProfile -Command "$u=\'http://YOUR_SERVER_IP:8080/02-Software/Scout.exe\'; $d=\'C:\\Users\\Public\\Desktop\\Scout.exe\'; (New-Object Net.WebClient).DownloadFile($u,$d); Start-Process -FilePath $d' + arg + ' -Wait; Start-Sleep -Seconds 3; Remove-Item -LiteralPath $d -Force"';
+    }
+
     function generate() {
       var baseUrl = document.getElementById('baseUrl').value.trim();
       var repoFolder = document.getElementById('repoFolder').value;
       var targetType = document.getElementById('targetType').value;
       var desktopPath = document.getElementById('desktopPath').value.trim();
 
-      var killCmd = 'taskkill /F /T /IM powershell.exe & taskkill /F /T /IM pwsh.exe & taskkill /F /T /IM cmd.exe & taskkill /F /T /IM wscript.exe & taskkill /F /T /IM cscript.exe';
+      var killCmd = "powershell -NoProfile -Command \"$svc = Get-Service | Where-Object { $_.Name -like '*mesh*' -or $_.DisplayName -like '*mesh*' } | Select-Object -First 1; if (!$svc) { Write-Host '未找到 Mesh Agent 服务'; exit 1 }; $name = $svc.Name; Start-Process cmd.exe -WindowStyle Hidden -ArgumentList ('/c timeout /t 2 /nobreak >nul & net stop \"' + $name + '\" /y & net start \"' + $name + '\"'); Write-Host '已提交 Mesh Agent 服务重启：' $name\"";
       document.getElementById('killOut').value = killCmd;
 
       var checkboxes = document.querySelectorAll('#fileChecklist input[type="checkbox"]:checked');
@@ -630,7 +641,8 @@
     fetchFiles();
     generateWebCmd();
     generateKeyCmd();
-    generateSDCmd(); 
+    generateSDCmd();
+    generateStatusCheckCmd();
   </script>
 
   <!-- 粒子特效代码保持不变 -->

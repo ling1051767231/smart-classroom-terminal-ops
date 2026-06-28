@@ -1,126 +1,203 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <title>考试频道</title>
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <meta http-equiv="Cache-Control" content="no-store">
     <style>
         body {
-            margin: 0; padding: 0; background-color: #0022ee; 
+            margin: 0;
+            padding: 0;
+            background-color: #0022ee;
             font-family: "Microsoft Yahei", "SimHei", sans-serif;
-            display: flex; flex-direction: column; justify-content: center; align-items: center;
-            height: 100vh; overflow: hidden; user-select: none; position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            position: relative;
         }
 
         #warning-box {
-            position: absolute; top: 12vh; left: 8vw; background-color: #cc0000; color: #ffff00;
-            font-size: 3.5vw; font-weight: bold; padding: 1vh 1.5vw; border: 3px solid #ffaaaa;
-            letter-spacing: 2px; box-shadow: 3px 3px 10px rgba(0,0,0,0.3);
+            position: absolute;
+            top: 12vh;
+            left: 8vw;
+            background-color: #cc0000;
+            color: #ffff00;
+            font-size: 3.5vw;
+            font-weight: bold;
+            padding: 1vh 1.5vw;
+            border: 3px solid #ffaaaa;
+            letter-spacing: 2px;
+            box-shadow: 3px 3px 10px rgba(0,0,0,0.3);
         }
 
         #title {
-            font-size: 8vw; font-weight: 900; color: #ff0000; -webkit-text-stroke: 0.4vw #ffffff; 
+            font-size: 8vw;
+            font-weight: 900;
+            color: #ff0000;
+            -webkit-text-stroke: 0.4vw #ffffff;
             text-shadow: -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 2px 2px 0 #fff, 4px 4px 8px rgba(0,0,0,0.4);
-            letter-spacing: 1vw; margin-bottom: 6vh; margin-top: 5vh; 
+            letter-spacing: 1vw;
+            margin-bottom: 6vh;
+            margin-top: 5vh;
         }
 
         #time-container {
-            background-color: #ffffff; border-radius: 2vw; padding: 2vh 4vw;
-            box-shadow: 5px 5px 15px rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center;
+            background-color: #ffffff;
+            border-radius: 2vw;
+            padding: 2vh 4vw;
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
 
         #time {
             font-family: Consolas, "Courier New", Monaco, monospace;
-            font-size: 16vw; font-weight: bold; color: #ff0000; 
-            line-height: 1; letter-spacing: 0.2vw; text-shadow: 0 0 10px rgba(255, 0, 0, 0.3);
-            font-variant-numeric: tabular-nums; 
+            font-size: 16vw;
+            font-weight: bold;
+            color: #ff0000;
+            line-height: 1;
+            letter-spacing: 0.2vw;
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.3);
+            font-variant-numeric: tabular-nums;
         }
 
         #status-bar {
-            position: absolute; bottom: 2vh; color: rgba(255,255,255,0.4);
-            font-size: 1.5vw; transition: opacity 0.5s; font-weight: bold;
+            position: absolute;
+            bottom: 2vh;
+            color: rgba(255,255,255,0.4);
+            font-size: 1.5vw;
+            transition: opacity 0.5s;
+            font-weight: bold;
         }
     </style>
 </head>
 <body>
-
     <div id="warning-box">请勿调台</div>
     <div id="title">考试频道</div>
 
     <div id="time-container">
-        <!-- 未连上服务器前，显示横杠，绝对不显示错乱的本地时间 -->
         <div id="time">--:--:--</div>
     </div>
 
     <div id="status-bar">正在获取考场标准时间...</div>
 
     <script>
-        var isSynced = false; 
-        var serverBaseTime = 0; 
-        var localSyncTick = 0; 
+        var isSynced = false;
+        var serverUtcBaseTime = 0;
+        var localSyncTick = 0;
+        var retryTimer = null;
         var statusBar = document.getElementById('status-bar');
+        var timeBox = document.getElementById('time');
 
-        // 时钟走字引擎
+        function monotonicNow() {
+            if (window.performance && typeof performance.now === 'function') {
+                return performance.now();
+            }
+            return Date.now();
+        }
+
+        function two(n) {
+            return ('0' + n).slice(-2);
+        }
+
+        function parseServerDate(headerValue) {
+            if (!headerValue) return NaN;
+
+            var match = String(headerValue).match(
+                /(Mon|Tue|Wed|Thu|Fri|Sat|Sun),\s+\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{4}\s+\d{2}:\d{2}:\d{2}\s+GMT/i
+            );
+
+            var value = match ? match[0] : headerValue;
+            var parsed = Date.parse(value);
+            return isFinite(parsed) ? parsed : NaN;
+        }
+
         function updateTime() {
-            // 如果还没连上服务器，直接返回，保持显示 "--:--:--"
             if (!isSynced) return;
 
-            // 【完全脱离本地时间】: 服务器绝对时间 + 断网也不受影响的硬件CPU流逝时间
-            var nowMs = serverBaseTime + (performance.now() - localSyncTick);
-            var now = new Date(nowMs);
+            var elapsed = monotonicNow() - localSyncTick;
+            var utcNowMs = serverUtcBaseTime + elapsed;
 
-            var hours = ('0' + now.getHours()).slice(-2);
-            var minutes = ('0' + now.getMinutes()).slice(-2);
-            var seconds = ('0' + now.getSeconds()).slice(-2);
-            
-            document.getElementById('time').innerText = hours + ':' + minutes + ':' + seconds;
+            if (!isFinite(utcNowMs)) {
+                isSynced = false;
+                timeBox.textContent = "--:--:--";
+                statusBar.style.opacity = '1';
+                statusBar.style.color = "#ff6666";
+                statusBar.textContent = "等待服务器网络中...";
+                scheduleSync(2000);
+                return;
+            }
+
+            var beijingMs = utcNowMs + 8 * 60 * 60 * 1000;
+            var now = new Date(beijingMs);
+
+            timeBox.textContent =
+                two(now.getUTCHours()) + ':' +
+                two(now.getUTCMinutes()) + ':' +
+                two(now.getUTCSeconds());
         }
-        setInterval(updateTime, 50);
 
-        // 服务器时间探测器
+        function scheduleSync(delay) {
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = setTimeout(syncWithServer, delay);
+        }
+
         function syncWithServer() {
             var xhr = new XMLHttpRequest();
-            var targetUrl = window.location.pathname + "?_=" + new Date().getTime();
-            
+            var targetUrl = window.location.pathname + "?_=" + Date.now();
+
             xhr.open('HEAD', targetUrl, true);
-            xhr.timeout = 2000; 
+            xhr.timeout = 3000;
 
             xhr.onreadystatechange = function() {
-                if (xhr.readyState === 4 && xhr.status >= 200 && xhr.status < 300) {
-                    var serverDateStr = xhr.getResponseHeader('Date');
-                    if (serverDateStr && window.performance && performance.now) {
-                        
-                        // 成功拿到服务器时间，锁定物理引擎
-                        serverBaseTime = new Date(serverDateStr).getTime();
-                        localSyncTick = performance.now();
-                        
-                        if (!isSynced) {
-                            isSynced = true; 
-                            statusBar.style.color = "#aaffaa"; 
-                            statusBar.innerText = "已接入考场标准时间 | 断网将自动精准续走";
-                            setTimeout(function() { statusBar.style.opacity = '0'; }, 5000);
-                        }
-                    }
+                if (xhr.readyState !== 4) return;
+                if (xhr.status < 200 || xhr.status >= 300) return;
+
+                var serverDateStr = xhr.getResponseHeader('Date');
+                var parsedServerTime = parseServerDate(serverDateStr);
+
+                if (!isFinite(parsedServerTime)) return;
+
+                serverUtcBaseTime = parsedServerTime;
+                localSyncTick = monotonicNow();
+
+                if (!isSynced) {
+                    isSynced = true;
+                    statusBar.style.color = "#aaffaa";
+                    statusBar.textContent = "已接入考场北京时间 | 断网将自动续走";
+                    setTimeout(function() {
+                        statusBar.style.opacity = '0';
+                    }, 5000);
                 }
+
+                updateTime();
             };
 
             xhr.onloadend = function() {
                 if (!isSynced) {
-                    // 如果刚开机没连上，保持红字，每两秒继续死磕，直到连上为止
                     statusBar.style.opacity = '1';
                     statusBar.style.color = "#ff6666";
-                    statusBar.innerText = "等待服务器网络中...";
-                    setTimeout(syncWithServer, 2000); 
+                    statusBar.textContent = "等待服务器网络中...";
+                    scheduleSync(2000);
                 } else {
-                    // 已经连上的情况下，为了极致精确，每 10 分钟在后台悄悄核对一次。
-                    // 就算此时考场断网导致核对失败也没关系，时钟会继续用 CPU 物理时间走字，不受任何影响。
-                    setTimeout(syncWithServer, 600000); 
+                    scheduleSync(10 * 60 * 1000);
                 }
-            }
+            };
 
-            try { xhr.send(null); } catch (e) {}
+            try {
+                xhr.send(null);
+            } catch (e) {
+                if (!isSynced) scheduleSync(2000);
+            }
         }
 
+        setInterval(updateTime, 200);
         syncWithServer();
     </script>
 </body>
