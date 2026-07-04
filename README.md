@@ -110,25 +110,35 @@ flowchart TD
 5. 输出标准化排查步骤。
 6. 展示指令生成中心和运维资料入口。
 
-演示视频已放入项目整理包：
+演示视频已上传到 GitHub Release：
 
-```text
-智慧教室终端运维与AI排障平台-项目整理/05-截图与演示视频/两分钟演示视频.mp4
-```
-
-如果公开视频不方便，演示视频可在面试或沟通时提供。
+- Release 页面：[demo-v1](https://github.com/ling1051767231/smart-classroom-terminal-ops/releases/tag/demo-v1)
+- 视频文件：[default.mp4](https://github.com/ling1051767231/smart-classroom-terminal-ops/releases/download/demo-v1/default.mp4)
 
 ## 项目结构
 
 ```text
-智慧教室终端运维与AI排障平台-项目整理/
-├─ 01-项目文档/
-├─ 02-前端页面/
-├─ 03-知识库/
-├─ 04-Dify工作流/
-├─ 05-截图与演示视频/
-├─ 06-测试结果/
-└─ 08-后端API代理源码/
+src/
+├─ server.py                              # Scout 软件版本上报接收服务
+├─ db_server.py                           # 教室信息接口示例
+├─ scout.cs                               # Windows 终端软件资产采集客户端示例
+└─ gui_installer_automation_example.ps1   # GUI 安装器自动化示例
+
+web/
+├─ ops-center.html                        # OPS CENTER 脱敏演示页面
+├─ command-generator.html                 # MeshCentral 命令生成器
+└─ clock.html                             # 考试时钟页面示例
+
+docs/
+├─ architecture.md                        # 架构与流程说明
+├─ batch-update-sop.md                    # 批量更新 SOP
+├─ demo-flow.md                           # 面试演示脚本
+├─ github-release-checklist.md            # GitHub 发布检查清单
+└─ resume-summary.md                      # 简历项目描述摘要
+
+examples/
+├─ software_baseline.example.txt          # 软件版本基线示例
+└─ software_status_report.example.csv     # 脱敏软件状态报表示例
 ```
 
 ## 技术关键词
@@ -174,4 +184,3 @@ flowchart TD
 ## 脱敏说明
 
 公开展示版不包含真实 API Key、`.env`、真实服务器备份、真实日志、原始历史命令和敏感账号信息。README 中出现的接口地址均为示例地址，不代表真实内网服务。
-
