@@ -1,105 +1,177 @@
-# Smart Classroom Terminal Ops
+# AI 教室终端智能运维平台
 
-智慧教室终端运维与 AI 排障平台。
-这是一个脱敏后的真实场景项目样例，用于展示如何把高校智慧教室的一线运维经验，整理成可演示、可复用、可交付的运维工具链。
+一个基于 Dify Workflow、RAG 知识库、FastAPI、MeshCentral 和 PowerShell 的 AI 运维助手项目。
 
-项目覆盖四条主线：
+本项目面向学校教师机、智慧教室、机房终端等批量设备运维场景，用于将老师或运维人员的自然语言故障描述，转化为：
 
-- **AI 排障助手**：基于 Dify Workflow / RAG 知识库，将故障问题分类后路由到网络、音频、显示、录播、使用指导等专项知识库。
-- **OPS CENTER 前端控制台**：统一展示教室地图、知识库与 SOP、故障排查指南、硬件拓扑、指令生成中心、AI 排障入口。
-- **MeshCentral 批量运维**：通过 Web 命令生成器生成下载、安装、清理、状态审查等 PowerShell 命令，降低重复操作成本。
-- **Scout 软件版本审查**：通过 C# 终端审查程序采集软件版本，Python 后端接收数据并生成 CSV 状态表，用于判断缺失、落后、达标、领先。
+- AI 故障问诊流程
+- SOP 知识库检索结果
+- 标准化排查步骤
+- MeshCentral 远程运维命令
+- 终端软件资产采集报表
 
-> 本仓库为公开展示版，不包含真实单位名称、内网地址、API Key、账号密码、MeshAgent 安装包、商业软件安装包、真实日志或真实服务器历史命令。所有 IP、教室号、终端名均已替换为示例值。
+项目来源于真实学校信息化运维场景，可扩展到医院、政企办公终端、连锁门店终端、培训机构机房等批量终端管理场景。
 
-## Demo
+## 项目背景
 
-- 演示视频：[demo-v1](https://github.com/ling1051767231/smart-classroom-terminal-ops/releases/tag/demo-v1)
-- 推荐演示入口：`web/ops-center.html`
-- AI 排障助手为嵌入式演示入口，真实调用时建议通过后端代理隐藏 Dify API Key。
+学校智慧教室和教师机数量多，终端分散在不同教学楼和教室中。传统维护方式依赖人工报修、现场排查和手动记录，常见问题包括：
+
+- 故障描述不清晰，老师经常只反馈“电脑打不开”“没有声音”“投影不显示”。
+- 新人运维人员缺少本校设备、教室类型和系统环境知识。
+- 常见问题 SOP 分散在个人经验、文档或聊天记录中。
+- 软件版本、系统状态、资产清单难以统一统计。
+- 远程维护工具和知识库之间缺少联动。
+
+本项目尝试把 AI 问诊、RAG 知识库、远程命令生成和终端资产采集串联起来，让学校终端运维从“人工经验驱动”转向“知识库 + 自动化 + AI 辅助”的方式。
+
+## 核心功能
+
+### 1. Dify Workflow 故障问诊
+
+- 接收自然语言故障描述，例如“F211电脑没网怎么处理？”。
+- 通过故障分类 Prompt 判断问题类型。
+- 按网络、音频、显示、录播、使用指导、科达互联黑板等类别进入不同分支。
+- 信息不足时进入兜底追问，要求补充教室号、设备类型和具体现象。
+
+### 2. RAG 运维知识库
+
+- 将一线运维记录整理为专项 SOP 知识库。
+- 网络、音频、显示、录播、使用指导等内容拆分管理，降低检索污染。
+- 回答节点基于知识库结果输出可执行步骤，避免模型自由发挥。
+
+### 3. OPS CENTER 运维入口
+
+- 提供一个脱敏后的 Web 演示页面。
+- 聚合态势总览、IP 档案库、知识库与 SOP、故障排查指南、硬件拓扑图纸、指令生成中心、Mesh 控制台等入口。
+- 页面右下角嵌入 AI 排障助手，便于以真实业务系统形态演示。
+
+### 4. 后端 API 代理
+
+- 前端不直接请求 Dify，避免在浏览器源码里暴露 `DIFY_API_KEY`。
+- FastAPI 后端读取服务器环境变量中的 API Key，再转发请求到 Dify。
+- 对外只暴露本地代理接口，例如：
+
+```text
+POST /ai/chat
+```
+
+示例地址统一使用脱敏写法：
+
+```text
+http://demo-gateway.local:8089/ai/chat
+```
+
+### 5. MeshCentral 与 PowerShell 自动化
+
+- 将常见运维动作整理为可远程执行的 PowerShell 命令。
+- 支持软件分发、静默安装、缓存清理、服务检查、进程检测、故障中止等场景。
+- 与 MeshCentral 远程控制和命令执行能力结合，减少重复现场操作。
+
+### 6. 终端资产采集与报表
+
+- 通过 Scout 客户端示例采集终端软件版本、系统版本、主机名、IP、磁盘信息等数据。
+- Python/FastAPI 接收上报数据。
+- 输出 CSV / Excel 报表，用于软件版本审计和巡检结果整理。
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    U["用户 / 运维人员"] --> W["OPS CENTER Web 页面"]
+    W --> P["FastAPI 后端代理 /ai/chat"]
+    P --> D["Dify Workflow"]
+    D --> C["故障分类 Prompt"]
+    C --> B["条件分支路由"]
+    B --> K1["网络 SOP 知识库"]
+    B --> K2["音频 SOP 知识库"]
+    B --> K3["显示 SOP 知识库"]
+    B --> K4["录播 SOP 知识库"]
+    B --> K5["使用指导知识库"]
+    K1 --> A["标准化排查建议"]
+    K2 --> A
+    K3 --> A
+    K4 --> A
+    K5 --> A
+    A --> M["MeshCentral 命令生成"]
+    M --> PS["PowerShell 远程执行 / 软件安装 / 巡检"]
+    PS --> S["Scout 客户端采集终端信息"]
+    S --> API["FastAPI 数据接收"]
+    API --> R["CSV / Excel 报表"]
+```
+
+## Demo 演示
+
+2 分钟演示视频展示以下流程：
+
+1. 打开 OPS CENTER 页面。
+2. 输入教室终端故障描述，例如“电脑没有声音”。
+3. Dify Workflow 进行故障分诊。
+4. RAG 知识库检索对应 SOP。
+5. 输出标准化排查步骤。
+6. 展示指令生成中心和运维资料入口。
+
+演示视频已放入项目整理包：
+
 ```text
-Operator / Teacher
-  -> OPS CENTER Web Console
-     -> AI Troubleshooting Assistant
-        -> Dify Workflow / Chatflow
-        -> Fault classification
-        -> RAG knowledge retrieval
-        -> Standardized answer
-
-  -> Mesh Command Generator
-     -> MeshCentral remote command execution
-     -> Windows classroom terminals
-
-  -> Scout Client
-     -> Python receiver service
-     -> CSV software status report
-     -> Version baseline comparison
+智慧教室终端运维与AI排障平台-项目整理/05-截图与演示视频/两分钟演示视频.mp4
 ```
 
-## Features
+如果公开视频不方便，演示视频可在面试或沟通时提供。
 
-- Dify Workflow：故障分类、条件分支、知识库检索、专项回答节点、兜底追问。
-- RAG 知识库：网络、音频、显示、录播、使用指导、科达互联黑板等专项知识沉淀。
-- OPS CENTER：运维入口聚合、故障分类看板、知识库与 SOP、硬件拓扑、考试时钟、AI 排障助手。
-- Mesh 命令生成器：生成软件下载、静默安装、运行、删除、终止故障进程、终端状态审查等命令。
-- Scout 审查链路：C# 客户端采集软件版本，Python HTTP 服务接收并生成软件状态 CSV。
-- Linux / Docker 部署思路：服务按端口拆分，便于放入内网 Linux 服务器统一维护。
-
-## Repository Structure
+## 项目结构
 
 ```text
-src/
-  server.py                              # Scout software report receiver, port 8081
-  db_server.py                           # Room metadata API example, port 8088
-  scout.cs                               # Windows software inventory client
-  gui_installer_automation_example.ps1   # GUI installer automation example
-web/
-  ops-center.html                        # Sanitized OPS CENTER demo page
-  command-generator.html                 # MeshCentral command generator
-  clock.html                             # Browser clock page example
-docs/
-  architecture.md                        # Architecture and workflow
-  batch-update-sop.md                    # Batch update SOP
-  demo-flow.md                           # Interview demo script
-  resume-summary.md                      # Resume-ready project summary
-examples/
-  software_baseline.example.txt          # Version baseline example
-  software_status_report.example.csv     # Sanitized report example
+智慧教室终端运维与AI排障平台-项目整理/
+├─ 01-项目文档/
+├─ 02-前端页面/
+├─ 03-知识库/
+├─ 04-Dify工作流/
+├─ 05-截图与演示视频/
+├─ 06-测试结果/
+└─ 08-后端API代理源码/
 ```
 
-## Quick Start
+## 技术关键词
 
-1. Open `web/ops-center.html` in a browser to view the sanitized platform demo.
-2. Open `web/command-generator.html` and replace `YOUR_SERVER_IP` with your internal file server address.
-3. Start the report receiver when testing the Scout workflow:
+- Dify Workflow
+- RAG 知识库
+- Prompt Engineering
+- AI Agent / 工具调用
+- FastAPI
+- Python 自动化
+- PowerShell
+- MeshCentral
+- Docker
+- Linux
+- 终端资产采集
+- 运维自动化
+- 智慧教室 / 教育信息化
 
-```bash
-OPS_LOG_DIR=/data/04-Docs \
-OPS_BASELINE_FILE=/data/03-Scripts/software_baseline.txt \
-python src/server.py
-```
+## 当前状态
 
-4. Compile Scout on Windows when you need a fresh client:
+本项目为个人实践项目 / 原型系统，重点展示 AI 工作流、RAG 知识库、MeshCentral 命令生成、终端资产采集等核心流程。
 
-```bat
-set OPS_SERVER_IP=YOUR_SERVER_IP
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:Scout.exe src\scout.cs
-```
+当前已完成：
 
-## What This Project Demonstrates
+- Dify Workflow 故障问诊设计。
+- RAG 运维知识库结构设计。
+- OPS CENTER 演示页面。
+- FastAPI 后端 API 代理示例。
+- MeshCentral 命令生成示例。
+- Scout 终端软件资产采集示例。
+- CSV / Excel 测试结果与报表材料。
+- 项目 README、截图和 2 分钟 Demo 视频。
 
-- 能将一线运维经验整理成 SOP、RAG 知识库和可复用工作流。
-- 能使用 Dify 搭建问题分类、知识检索和标准化回答流程。
-- 能用 Python 提供轻量 HTTP 服务，支撑终端上报和前端数据展示。
-- 能围绕 MeshCentral 设计批量运维工具，而不是只停留在手工远程桌面。
-- 能做脱敏整理、README、演示视频和面试讲解材料，具备 AI 应用实施交付意识。
+后续可扩展：
 
-## Security Notes
+- 登录鉴权。
+- 多校区 / 多楼栋 / 多教室资产模型。
+- 更完整的巡检任务调度。
+- MeshCentral API 深度集成。
+- 数据库持久化。
+- Docker Compose 一键部署。
 
-- Do not publish real MeshAgent installers.
-- Do not publish commercial software installers.
-- Do not publish internal IP addresses, device names, topology diagrams, logs, accounts, passwords, API keys, or organization names.
-- Keep production `.env`, logs, backup packages, bash history and raw server configs outside the public repository.
+## 脱敏说明
+
+公开展示版不包含真实 API Key、`.env`、真实服务器备份、真实日志、原始历史命令和敏感账号信息。README 中出现的接口地址均为示例地址，不代表真实内网服务。
+
