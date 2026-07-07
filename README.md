@@ -133,8 +133,7 @@ docs/
 ├─ architecture.md                        # 架构与流程说明
 ├─ batch-update-sop.md                    # 批量更新 SOP
 ├─ demo-flow.md                           # 面试演示脚本
-├─ github-release-checklist.md            # GitHub 发布检查清单
-└─ resume-summary.md                      # 简历项目描述摘要
+└─ github-release-checklist.md            # GitHub 发布检查清单
 
 examples/
 ├─ software_baseline.example.txt          # 软件版本基线示例
