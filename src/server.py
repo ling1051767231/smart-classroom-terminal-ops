@@ -12,6 +12,8 @@ import logging
 
 LOG_DIR = '/data/04-Docs'
 LOG_FILE = os.path.join(LOG_DIR, 'api_server.log')
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+EXAMPLE_STATUS_REPORT = os.path.join(PROJECT_ROOT, 'examples', 'software_status_report.example.csv')
 
 def setup_logger():
     logger = logging.getLogger('data-receiver')
@@ -102,6 +104,17 @@ def log_receipt(pc_name, action, detail, success=True):
 # ==================== 下发回执日志结束 ====================
 
 class SimpleHTTPRequestHandler(BaseHTTPRequestHandler):
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_cors_headers()
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path.split('?', 1)[0] == '/api/software-status':
+            self.handle_software_status()
+            return
+        self.send_json(404, {"error": "not found"})
+
     def do_POST(self):
         # ========== 路由：下发回执接口 ==========
         if self.path == '/receipt':
@@ -109,6 +122,49 @@ class SimpleHTTPRequestHandler(BaseHTTPRequestHandler):
             return
         # ========== 路由：软件数据上报 ==========
         self.handle_software_report()
+
+    def handle_software_status(self):
+        """返回脱敏示例软件验收数据，供 OPS CENTER 前端联调展示。"""
+        try:
+            source_path = self.find_latest_status_report() or EXAMPLE_STATUS_REPORT
+            rows = self.read_status_report(source_path)
+            rooms = {}
+
+            for row in rows:
+                pc_name = row.get('电脑名称') or 'Unknown'
+                software_name = row.get('软件名称') or ''
+                if pc_name not in rooms:
+                    rooms[pc_name] = {
+                        "name": pc_name,
+                        "software": {},
+                        "shadowStatus": row.get('影子卫士状态') or '未上报',
+                        "shadowDetail": row.get('影子卫士详情') or ''
+                    }
+                rooms[pc_name]["software"][software_name] = row
+
+            self.send_json(200, {
+                "status": "success",
+                "source": os.path.basename(source_path),
+                "rooms": list(rooms.values())
+            })
+        except Exception as e:
+            logger.exception("读取软件验收数据失败")
+            self.send_json(500, {"error": f"读取软件验收数据失败: {str(e)}"})
+
+    def find_latest_status_report(self):
+        log_dir = os.path.join(LOG_DIR, 'InstallLogs')
+        if not os.path.isdir(log_dir):
+            return None
+        files = [
+            os.path.join(log_dir, name)
+            for name in os.listdir(log_dir)
+            if name.startswith('软件状态总表_') and name.endswith('.csv')
+        ]
+        return max(files, key=os.path.getmtime) if files else None
+
+    def read_status_report(self, path):
+        with open(path, 'r', encoding='utf-8-sig', newline='') as f:
+            return list(csv.DictReader(f))
 
     def handle_receipt(self):
         """处理软件下发回执"""
@@ -250,9 +306,15 @@ class SimpleHTTPRequestHandler(BaseHTTPRequestHandler):
     def send_json(self, code, obj):
         """发送JSON响应的辅助方法"""
         self.send_response(code)
+        self.send_cors_headers()
         self.send_header('Content-type', 'application/json; charset=utf-8')
         self.end_headers()
         self.wfile.write(json.dumps(obj, ensure_ascii=False).encode('utf-8'))
+
+    def send_cors_headers(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
 
     # 隐藏默认的控制台日志（我们用自己的logger）
     def log_message(self, format, *args):

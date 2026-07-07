@@ -1262,6 +1262,58 @@
       return 'unknown';
     }
 
+    async function fetchBackendAcceptanceData() {
+      const res = await fetch('http://127.0.0.1:8081/api/software-status?t=' + Date.now());
+      if (!res.ok) throw new Error('后端接口返回 ' + res.status);
+      const data = await res.json();
+      if (!data || !Array.isArray(data.rooms)) throw new Error('后端数据格式不正确');
+      return data;
+    }
+
+    function renderAcceptanceRooms(rooms, sourceLabel) {
+      const tbody = document.getElementById('acceptanceBody');
+      const source = document.getElementById('acc-source');
+      const softwareNames = ['微信', '雨课堂', '哔哩哔哩', 'WPS Office'];
+      let pass = 0, pending = 0, risk = 0;
+
+      const html = rooms.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')).map(room => {
+        const states = softwareNames.map(name => getSoftwareState(room.software[name]));
+        const allOk = states.every(s => s === 'ok');
+        const hasBad = states.some(s => s === 'bad');
+        const hasWarn = states.some(s => s === 'warn');
+        const shadow = room.shadowStatus || '未上报';
+        let shadowHtml = pill(shadow, 'unknown');
+        if (shadow.indexOf('保护中') >= 0) shadowHtml = pill('保护中', 'ok');
+        else if (shadow.indexOf('未保护') >= 0) shadowHtml = pill('未保护', 'bad');
+
+        let resultHtml;
+        if (allOk && shadow.indexOf('保护中') >= 0) { resultHtml = pill('通过验收', 'ok'); pass++; }
+        else if (allOk && shadow.indexOf('未保护') >= 0) { resultHtml = pill('高风险', 'bad'); risk++; }
+        else if (hasBad || hasWarn) { resultHtml = pill('待更新', hasBad ? 'bad' : 'warn'); pending++; }
+        else { resultHtml = pill('需确认', 'unknown'); risk++; }
+
+        const safeName = escapeHtml(room.name);
+        const safeDetail = escapeHtml(room.shadowDetail || '');
+        return `<tr>
+          <td><b>${safeName}</b></td>
+          <td>${resultHtml}</td>
+          <td>${softwarePill(room.software['微信'])}</td>
+          <td>${softwarePill(room.software['雨课堂'])}</td>
+          <td>${softwarePill(room.software['哔哩哔哩'])}</td>
+          <td>${softwarePill(room.software['WPS Office'])}</td>
+          <td>${shadowHtml}</td>
+          <td><div class="acceptance-detail" title="${safeDetail}">${safeDetail || '无详情'}</div></td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('acc-total').innerText = rooms.length;
+      document.getElementById('acc-pass').innerText = pass;
+      document.getElementById('acc-pending').innerText = pending;
+      document.getElementById('acc-risk').innerText = risk;
+      tbody.innerHTML = html || '<tr><td colspan="8" class="acceptance-muted">暂无验收数据</td></tr>';
+      source.innerText = sourceLabel;
+    }
+
     async function findLatestSoftwareCsv() {
       const indexUrl = '04-Docs/InstallLogs/?t=' + Date.now();
       const res = await fetch(indexUrl);
@@ -1288,6 +1340,15 @@
       source.innerText = '读取中...';
 
       try {
+        try {
+          const backendData = await fetchBackendAcceptanceData();
+          renderAcceptanceRooms(backendData.rooms, '后端接口：' + (backendData.source || '/api/software-status'));
+          acceptanceLoaded = true;
+          return;
+        } catch (backendError) {
+          source.innerText = '后端未连接，尝试读取静态 CSV...';
+        }
+
         const latestFile = await findLatestSoftwareCsv();
         const csvUrl = '04-Docs/InstallLogs/' + encodeURIComponent(latestFile) + '?t=' + Date.now();
         const res = await fetch(csvUrl);
@@ -1304,44 +1365,7 @@
           if (row['影子卫士详情']) rooms[pc].shadowDetail = row['影子卫士详情'];
         });
 
-        const softwareNames = ['微信', '雨课堂', '哔哩哔哩', 'WPS Office'];
-        let pass = 0, pending = 0, risk = 0;
-        const html = Object.values(rooms).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')).map(room => {
-          const states = softwareNames.map(name => getSoftwareState(room.software[name]));
-          const allOk = states.every(s => s === 'ok');
-          const hasBad = states.some(s => s === 'bad');
-          const hasWarn = states.some(s => s === 'warn');
-          const shadow = room.shadowStatus || '未上报';
-          let shadowHtml = pill(shadow, 'unknown');
-          if (shadow.indexOf('保护中') >= 0) shadowHtml = pill('保护中', 'ok');
-          else if (shadow.indexOf('未保护') >= 0) shadowHtml = pill('未保护', 'bad');
-
-          let resultHtml;
-          if (allOk && shadow.indexOf('保护中') >= 0) { resultHtml = pill('通过验收', 'ok'); pass++; }
-          else if (allOk && shadow.indexOf('未保护') >= 0) { resultHtml = pill('高风险', 'bad'); risk++; }
-          else if (hasBad || hasWarn) { resultHtml = pill('待更新', hasBad ? 'bad' : 'warn'); pending++; }
-          else { resultHtml = pill('需确认', 'unknown'); risk++; }
-
-          const safeName = escapeHtml(room.name);
-          const safeDetail = escapeHtml(room.shadowDetail || '');
-          return `<tr>
-            <td><b>${safeName}</b></td>
-            <td>${resultHtml}</td>
-            <td>${softwarePill(room.software['微信'])}</td>
-            <td>${softwarePill(room.software['雨课堂'])}</td>
-            <td>${softwarePill(room.software['哔哩哔哩'])}</td>
-            <td>${softwarePill(room.software['WPS Office'])}</td>
-            <td>${shadowHtml}</td>
-            <td><div class="acceptance-detail" title="${safeDetail}">${safeDetail || '无详情'}</div></td>
-          </tr>`;
-        }).join('');
-
-        document.getElementById('acc-total').innerText = Object.keys(rooms).length;
-        document.getElementById('acc-pass').innerText = pass;
-        document.getElementById('acc-pending').innerText = pending;
-        document.getElementById('acc-risk').innerText = risk;
-        tbody.innerHTML = html || '<tr><td colspan="8" class="acceptance-muted">CSV 为空</td></tr>';
-        source.innerText = '当前文件：' + latestFile;
+        renderAcceptanceRooms(Object.values(rooms), '静态 CSV：' + latestFile);
         acceptanceLoaded = true;
       } catch (e) {
         tbody.innerHTML = '<tr><td colspan="8" style="color:#fb7185;">读取失败：' + e.message + '</td></tr>';
