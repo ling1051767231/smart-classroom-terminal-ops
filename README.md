@@ -1,200 +1,173 @@
-# AI 教室终端智能运维平台
+# 智慧教室终端运维与 AI 排障平台 (Smart Classroom Terminal Ops)
 
-一个基于 Dify Workflow、RAG 知识库、FastAPI、MeshCentral 和 PowerShell 的 AI 运维助手项目。
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-AI%20Proxy-009688?logo=fastapi&logoColor=white)
+![CSharp](https://img.shields.io/badge/C%23-Windows%20Scout-512BD4?logo=csharp&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Dify](https://img.shields.io/badge/Dify-Workflow%20%2B%20RAG-155EEF)
+![MeshCentral](https://img.shields.io/badge/MeshCentral-Remote%20Ops-0F172A)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-本项目面向学校教师机、智慧教室、机房终端等批量设备运维场景，用于将老师或运维人员的自然语言故障描述，转化为：
+一套面向**高校智慧教室、中小学机房、培训机构与政企批量 Windows 终端**的轻量级开源运维与 AI 排障工具链。
 
-- AI 故障问诊流程
-- SOP 知识库检索结果
-- 标准化排查步骤
-- MeshCentral 远程运维命令
-- 终端软件资产采集报表
+它将一线运维最痛的 3 件事串成一个闭环：
+1. **AI 故障分诊（Dify + RAG + FastAPI 代理）**：把老师模糊的报修（“没声音”“黑屏”“怎么同屏”）自动分流到专项知识库，输出可执行排障步骤，信息不足时自动兜底追问。
+2. **远程批量下发（MeshCentral + Web 命令生成器 + PowerShell）**：可视化工件选择、一键生成安全可复用的 PowerShell 下发/安装/清理/中止命令，减少反复跑教室。
+3. **终端软件资产与影子卫士巡检（C# Scout + Python 验收台）**：自动扫描终端软件版本与 **Shadow Defender（影子卫士）保护状态**，与基线比对并生成可视化验收看板与 CSV 报表。
 
-项目来源于真实学校信息化运维场景，可扩展到医院、政企办公终端、连锁门店终端、培训机构机房等批量终端管理场景。
+> **演示视频**：[点击观看 2 分钟完整流程演示（GitHub Release demo-v1）](https://github.com/ling1051767231/smart-classroom-terminal-ops/releases/tag/demo-v1)
 
-## 项目来源说明
+---
 
-这个仓库不是直接公开生产环境代码，而是把一年半工作里积累的处理经验、排障思路和批量运维流程，在离职前后集中整理、复现成一个脱敏版本的演示项目。公开版重点展示问题拆解、工具链设计、SOP 沉淀和 AI 排障集成思路，不包含真实单位数据、内网环境或生产密钥。
+## 界面预览
 
-## 项目背景
+| OPS CENTER 态势总览 | AI 排障助手（Dify / 离线演示模式） |
+| :---: | :---: |
+| ![OPS CENTER 态势总览](docs/images/01-ops-center-dashboard.png) | ![AI 排障助手回答](docs/images/02-ai-assistant-chat.png) |
 
-学校智慧教室和教师机数量多，终端分散在不同教学楼和教室中。传统维护方式依赖人工报修、现场排查和手动记录，常见问题包括：
+| MeshCentral 批量命令生成器 | 智慧教室硬件拓扑与弱电连线 |
+| :---: | :---: |
+| ![Mesh 下发命令生成器](docs/images/03-command-generator.png) | ![硬件拓扑图纸](docs/images/04-hardware-topology.png) |
 
-- 故障描述不清晰，老师经常只反馈“电脑打不开”“没有声音”“投影不显示”。
-- 新人运维人员缺少本校设备、教室类型和系统环境知识。
-- 常见问题 SOP 分散在个人经验、文档或聊天记录中。
-- 软件版本、系统状态、资产清单难以统一统计。
-- 远程维护工具和知识库之间缺少联动。
+---
 
-本项目尝试把 AI 问诊、RAG 知识库、远程命令生成和终端资产采集串联起来，让学校终端运维从“人工经验驱动”转向“知识库 + 自动化 + AI 辅助”的方式。
+## 核心工程亮点（来自真实一线踩坑沉淀）
 
-## 核心功能
+与常见“纯套壳问答 Demo”不同，本项目保留了真实机房批量运维中几个最关键的工程细节：
 
-### 1. Dify Workflow 故障问诊
+1. **解决 `SYSTEM` 权限扫不到用户级软件的经典痛点（[src/scout.cs](src/scout.cs)）**
+   通过 MeshCentral 远程执行采集脚本时，进程默认以 `SYSTEM` 权限运行，直接查 `HKCU` 会漏掉装在用户目录下的微信、雨课堂等软件。`Scout` 客户端同时遍历 `HKLM`、`Wow6432Node`、`HKCU` 以及 `HKEY_USERS\<SID>`，确保不漏报。
+2. **Win32 API 补齐缺失的安装日期（[src/scout.cs](src/scout.cs)）**
+   部分国内软件不在注册表写入 `InstallDate`。`Scout` 通过 P/Invoke 调用 `advapi32.dll` 的 `RegQueryInfoKey` 读取注册表项最后写入时间作为兜底安装日期。
+3. **影子卫士（Shadow Defender）保护状态自动审计（[src/scout.cs](src/scout.cs) + [src/server.py](src/server.py)）**
+   机房批量更新软件前最怕“忘了退出影子模式，重启后白忙活”。`Scout` 自动调用 `CmdTool.exe /list` 检测 `C:` 盘处于 `保护中` 还是 `未保护`，并在 OPS CENTER「终端更新验收台」集中高亮告警。
+4. **前后端密钥隔离 + 零 Key 开箱体验（[src/ai_proxy.py](src/ai_proxy.py)）**
+   前端页面不直接请求 Dify，统一走 FastAPI `/ai/chat` 代理，避免浏览器源码泄露 `DIFY_API_KEY`；同时内置 `DEMO_MODE`，即使暂未配置 Dify Key 也能直接体验完整的 6 类故障分诊交互。
 
-- 接收自然语言故障描述，例如“F211电脑没网怎么处理？”。
-- 通过故障分类 Prompt 判断问题类型。
-- 按网络、音频、显示、录播、使用指导、科达互联黑板等类别进入不同分支。
-- 信息不足时进入兜底追问，要求补充教室号、设备类型和具体现象。
+---
 
-### 2. RAG 运维知识库
-
-- 将一线运维记录整理为专项 SOP 知识库。
-- 网络、音频、显示、录播、使用指导等内容拆分管理，降低检索污染。
-- 回答节点基于知识库结果输出可执行步骤，避免模型自由发挥。
-
-### 3. OPS CENTER 运维入口
-
-- 提供一个脱敏后的 Web 演示页面。
-- 聚合态势总览、IP 档案库、知识库与 SOP、故障排查指南、硬件拓扑图纸、指令生成中心、Mesh 控制台等入口。
-- 页面右下角嵌入 AI 排障助手，便于以真实业务系统形态演示。
-
-### 4. 后端 API 代理
-
-- 前端不直接请求 Dify，避免在浏览器源码里暴露 `DIFY_API_KEY`。
-- FastAPI 后端读取服务器环境变量中的 API Key，再转发请求到 Dify。
-- 对外只暴露本地代理接口，例如：
-
-```text
-POST /ai/chat
-```
-
-示例地址统一使用脱敏写法：
-
-```text
-http://demo-gateway.local:8089/ai/chat
-```
-
-### 5. MeshCentral 与 PowerShell 自动化
-
-- 将常见运维动作整理为可远程执行的 PowerShell 命令。
-- 支持软件分发、静默安装、缓存清理、服务检查、进程检测、故障中止等场景。
-- 与 MeshCentral 远程控制和命令执行能力结合，减少重复现场操作。
-
-### 6. 终端资产采集与报表
-
-- 通过 Scout 客户端示例采集终端软件版本、系统版本、主机名、IP、磁盘信息等数据。
-- Python/FastAPI 接收上报数据。
-- 输出 CSV / Excel 报表，用于软件版本审计和巡检结果整理。
-
-## Architecture
+## 系统架构
 
 ```mermaid
 flowchart TD
-    U["用户 / 运维人员"] --> W["OPS CENTER Web 页面"]
-    W --> P["FastAPI 后端代理 /ai/chat"]
-    P --> D["Dify Workflow"]
-    D --> C["故障分类 Prompt"]
-    C --> B["条件分支路由"]
-    B --> K1["网络 SOP 知识库"]
-    B --> K2["音频 SOP 知识库"]
-    B --> K3["显示 SOP 知识库"]
-    B --> K4["录播 SOP 知识库"]
-    B --> K5["使用指导知识库"]
-    K1 --> A["标准化排查建议"]
-    K2 --> A
-    K3 --> A
-    K4 --> A
-    K5 --> A
-    A --> M["MeshCentral 命令生成"]
-    M --> PS["PowerShell 远程执行 / 软件安装 / 巡检"]
-    PS --> S["Scout 客户端采集终端信息"]
-    S --> API["FastAPI 数据接收"]
-    API --> R["CSV / Excel 报表"]
+    U["运维人员 / 教师"] --> WEB["ops-web (Nginx :8080)<br/>OPS CENTER / 命令生成器"]
+
+    WEB -->|POST /ai/chat| PROXY["ops-ai-proxy (FastAPI :8089)"]
+    PROXY -->|配置 DIFY_API_KEY| DIFY["Dify Chatflow (6 类路由 + 兜底)"]
+    PROXY -.->|未配置 Key 时| DEMO["内置离线演示分诊模式"]
+    DIFY --> RAG["专项 RAG 知识库<br/>网络 / 音频 / 显示 / 录播 / 使用指导 / 科达"]
+
+    WEB -->|GET/POST /add_room, /delete_room| DB["ops-ip-database (Python :8088)<br/>custom_rooms.json"]
+    WEB -->|GET /api/software-status| RECV["ops-data-receiver (Python :8081)<br/>版本对比引擎 + CSV 报表"]
+
+    WEB -->|生成 PowerShell 命令| MESH["MeshCentral 远程终端"]
+    MESH -->|下发软件 / 执行巡检| PC["Windows 教室终端<br/>Scout.exe (C#) + Shadow Defender 检测"]
+    PC -->|POST / 软件版本 & 影子状态<br/>POST /receipt 下发回执| RECV
 ```
 
-## Demo 演示
+Dify 条件分支路由配置示意：
 
-2 分钟演示视频展示以下流程：
+![Dify 条件分支配置](docs/images/05-dify-branch-routing.png)
 
-1. 打开 OPS CENTER 页面。
-2. 输入教室终端故障描述，例如“电脑没有声音”。
-3. Dify Workflow 进行故障分诊。
-4. RAG 知识库检索对应 SOP。
-5. 输出标准化排查步骤。
-6. 展示指令生成中心和运维资料入口。
+> 完整脱敏后的 Dify 分类与回答 Prompt 模板已收录至 [`dify/prompts/`](dify/prompts/)。
 
-演示视频已上传到 GitHub Release：
+---
 
-- Release 页面：[demo-v1](https://github.com/ling1051767231/smart-classroom-terminal-ops/releases/tag/demo-v1)
-- 视频文件：[default.mp4](https://github.com/ling1051767231/smart-classroom-terminal-ops/releases/download/demo-v1/default.mp4)
+## 快速开始（10 秒跑通全套演示）
 
-## 项目结构
-
-```text
-src/
-├─ server.py                              # Scout 软件版本上报接收服务
-├─ db_server.py                           # 教室信息接口示例
-├─ scout.cs                               # Windows 终端软件资产采集客户端示例
-└─ gui_installer_automation_example.ps1   # GUI 安装器自动化示例
-
-web/
-├─ ops-center.html                        # OPS CENTER 脱敏演示页面
-├─ command-generator.html                 # MeshCentral 命令生成器
-└─ clock.html                             # 考试时钟页面示例
-
-docs/
-├─ architecture.md                        # 架构与流程说明
-├─ batch-update-sop.md                    # 批量更新 SOP
-├─ demo-flow.md                           # 面试演示脚本
-├─ github-release-checklist.md            # GitHub 发布检查清单
-examples/
-├─ software_baseline.example.txt          # 软件版本基线示例
-└─ software_status_report.example.csv     # 脱敏软件状态报表示例
-```
-
-## Quick Start
-
-1. Start the local receiver API when testing the OPS CENTER acceptance dashboard:
+### 方式一：Docker Compose 一键启动（推荐）
 
 ```bash
-python src/server.py
+git clone https://github.com/ling1051767231/smart-classroom-terminal-ops.git
+cd smart-classroom-terminal-ops
+
+# 可选：如需对接你自己的 Dify，复制 .env.example 为 .env 并填入 DIFY_API_KEY
+# 不配置则默认启用 DEMO_MODE 离线演示模式
+cp .env.example .env
+
+docker compose up -d --build
 ```
 
-Then open `web/ops-center.html` in a browser and switch to `终端更新验收台`. The page first reads `http://127.0.0.1:8081/api/software-status`; if no production CSV exists, the API falls back to the sanitized example report in `examples/`.
+启动完成后直接访问：
+* **OPS CENTER 控制台**：`http://127.0.0.1:8080`
+* **Mesh 命令生成器**：`http://127.0.0.1:8080/command-generator.html`
+* **考试时钟页面**：`http://127.0.0.1:8080/clock.html`
+* **服务健康检查**：
+  * 软件验收接收服务：`http://127.0.0.1:8081/health`
+  * 教室 IP 档案服务：`http://127.0.0.1:8088/health`
+  * AI 排障代理服务：`http://127.0.0.1:8089/health`
 
-2. Open `web/command-generator.html` and replace `YOUR_SERVER_IP` with your internal file server address.
+### 方式二：本地 Python 直接启动（兼容 Windows / Linux）
 
-## 技术关键词
+`src/server.py` 与 `src/db_server.py` 仅依赖 Python 标准库，零外部依赖即可运行：
 
-- Dify Workflow
-- RAG 知识库
-- Prompt Engineering
-- AI Agent / 工具调用
-- FastAPI
-- Python 自动化
-- PowerShell
-- MeshCentral
-- Docker
-- Linux
-- 终端资产采集
-- 运维自动化
-- 智慧教室 / 教育信息化
+```bash
+# 1. 启动软件版本上报与验收接口 (:8081)
+python src/server.py
 
-## 当前状态
+# 2. 启动自定义教室 IP 档案接口 (:8088)
+python src/db_server.py
 
-本项目为个人实践项目 / 原型系统，重点展示 AI 工作流、RAG 知识库、MeshCentral 命令生成、终端资产采集等核心流程。
+# 3. 安装依赖并启动 FastAPI AI 排障代理 (:8089)
+pip install -r requirements.txt
+uvicorn src.ai_proxy:app --host 0.0.0.0 --port 8089
+```
 
-当前已完成：
+启动后直接用浏览器打开 `web/ops-center.html`（或用 `python -m http.server 8080 --directory web` 访问 `http://127.0.0.1:8080/ops-center.html`），前端会自动请求同主机 `8081 / 8088 / 8089` 接口，无需手工修改代码中的 IP。
 
-- Dify Workflow 故障问诊设计。
-- RAG 运维知识库结构设计。
-- OPS CENTER 演示页面。
-- FastAPI 后端 API 代理示例。
-- MeshCentral 命令生成示例。
-- Scout 终端软件资产采集示例。
-- CSV / Excel 测试结果与报表材料。
-- 项目 README、截图和 2 分钟 Demo 视频。
+---
 
-后续可扩展：
+## 项目目录结构
 
-- 登录鉴权。
-- 多校区 / 多楼栋 / 多教室资产模型。
-- 更完整的巡检任务调度。
-- MeshCentral API 深度集成。
-- 数据库持久化。
-- Docker Compose 一键部署。
+```text
+smart-classroom-terminal-ops/
+├─ src/
+│  ├─ ai_proxy.py                         # FastAPI AI 排障代理 (:8089，支持 Dify 与离线演示模式)
+│  ├─ server.py                           # Scout 软件上报、版本对比引擎与验收 API (:8081，Python 标准库)
+│  ├─ db_server.py                        # 教室 IP 档案增删查接口 (:8088，Python 标准库)
+│  ├─ scout.cs                            # Windows C# 采集客户端（跨 SID 注册表 + 影子卫士检测）
+│  └─ gui_installer_automation_example.ps1# GUI 安装器自动化示例脚本
+├─ web/
+│  ├─ ops-center.html                     # OPS CENTER 运维控制台（态势总览 / IP 库 / 验收台 / AI 助手）
+│  ├─ command-generator.html              # MeshCentral PowerShell 批量命令生成器
+│  └─ clock.html                          # 教室考试时钟静态页
+├─ dify/
+│  └─ prompts/                            # 脱敏后的 Dify 故障分类与专项回答 Prompt 模板
+├─ deploy/
+│  └─ nginx.conf                          # ops-web 容器 Nginx 配置
+├─ docs/
+│  ├─ images/                             # 脱敏界面与工作流截图
+│  ├─ architecture.md                     # 三大业务闭环与架构说明
+│  ├─ batch-update-sop.md                 # 批量软件更新标准 SOP
+│  ├─ demo-flow.md                        # 2 分钟演示讲解脚本
+│  └─ github-release-checklist.md         # 开源发布脱敏检查清单
+├─ examples/
+│  ├─ software_baseline.example.txt       # 软件版本基准配置示例
+│  └─ software_status_report.example.csv  # 脱敏软件验收报表示例（含影子卫士状态）
+├─ Dockerfile
+├─ docker-compose.yml
+├─ requirements.txt
+└─ .env.example
+```
 
-## 脱敏说明
+---
 
-公开展示版不包含真实 API Key、`.env`、真实服务器备份、真实日志、原始历史命令和敏感账号信息。README 中出现的接口地址均为示例地址，不代表真实内网服务。
+## 编译 Windows Scout 客户端（可选）
+
+使用 Windows 自带 .NET Framework 编译器即可生成单文件 `Scout.exe`（先将 `src/scout.cs` 中的 `YOUR_SERVER_IP` 改为你的内网服务器地址）：
+
+```powershell
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /out:Scout.exe src\scout.cs
+# 运行示例（若影子卫士设置了密码可传入 /sdpwd:参数）
+.\Scout.exe
+```
+
+---
+
+## 项目来源与脱敏说明
+
+本项目源自作者在高校智慧教室一线运维实践中的工具链沉淀，公开仓库为完全脱敏后的可复现版本：
+* **不包含**真实单位名称、校区/楼栋敏感信息、内网/公网 IP、真实账号密码、API Key、MeshAgent 安装包或生产日志。
+* **保留了**完整的工程闭环逻辑、软件版本比对算法、Windows 跨 SID 注册表与影子卫士检测源码、Dify 分诊 Prompt 设计以及一键 Docker Compose 联调能力。
+
+如果你也在做学校机房、智慧教室或企业桌面批量运维，欢迎提 Issue 交流，或点个 **Star** 收藏备用！
