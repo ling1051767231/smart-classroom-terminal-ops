@@ -139,8 +139,7 @@ smart-classroom-terminal-ops/
 │  ├─ images/                             # 脱敏界面与工作流截图
 │  ├─ architecture.md                     # 三大业务闭环与架构说明
 │  ├─ batch-update-sop.md                 # 批量软件更新标准 SOP
-│  ├─ demo-flow.md                        # 2 分钟演示讲解脚本
-│  └─ github-release-checklist.md         # 开源发布脱敏检查清单
+│  └─ demo-flow.md                        # 2 分钟演示讲解脚本
 ├─ examples/
 │  ├─ software_baseline.example.txt       # 软件版本基准配置示例
 │  └─ software_status_report.example.csv  # 脱敏软件验收报表示例（含影子卫士状态）

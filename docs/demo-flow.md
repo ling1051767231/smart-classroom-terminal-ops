@@ -1,6 +1,6 @@
 # Demo Flow
 
-Use this script for a 2-minute interview demo.
+Use this script for a 2-minute product demo walkthrough.
 
 1. Open `web/ops-center.html`.
 2. Show the OPS CENTER navigation: dashboard, knowledge base, troubleshooting guide, topology, command generator, AI assistant.
