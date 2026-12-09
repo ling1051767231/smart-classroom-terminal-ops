@@ -50,15 +50,15 @@
 
 ```mermaid
 flowchart TD
-    U["运维人员 / 教师"] --> WEB["ops-web (Nginx :8080)<br/>OPS CENTER / 命令生成器"]
+    U["运维人员 / 教师"] --> WEB["ops-web (Nginx :8080 统一入口与反向代理)<br/>OPS CENTER / 命令生成器"]
 
-    WEB -->|POST /ai/chat| PROXY["ops-ai-proxy (FastAPI :8089)"]
+    WEB -->|/ai/* → POST /ai/chat| PROXY["ops-ai-proxy (FastAPI :8089)"]
     PROXY -->|配置 DIFY_API_KEY| DIFY["Dify Chatflow (6 类路由 + 兜底)"]
     PROXY -.->|未配置 Key 时| DEMO["内置离线演示分诊模式"]
     DIFY --> RAG["专项 RAG 知识库<br/>网络 / 音频 / 显示 / 录播 / 使用指导 / 科达"]
 
-    WEB -->|GET/POST /add_room, /delete_room| DB["ops-ip-database (Python :8088)<br/>custom_rooms.json"]
-    WEB -->|GET /api/software-status| RECV["ops-data-receiver (Python :8081)<br/>版本对比引擎 + CSV 报表"]
+    WEB -->|/db/* → 教室档案增删查| DB["ops-ip-database (Python :8088)<br/>custom_rooms.json"]
+    WEB -->|/api/* → 软件验收状态| RECV["ops-data-receiver (Python :8081)<br/>版本对比引擎 + CSV 报表"]
 
     WEB -->|生成 PowerShell 命令| MESH["MeshCentral 远程终端"]
     MESH -->|下发软件 / 执行巡检| PC["Windows 教室终端<br/>Scout.exe (C#) + Shadow Defender 检测"]
@@ -88,14 +88,16 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-启动完成后直接访问：
+启动完成后**仅需开放 `8080` 单端口**（Nginx 已自动反向代理 `/api/`、`/db/`、`/ai/` 到后端容器，无需在云安全组放行 8088/8089），直接访问：
 * **OPS CENTER 控制台**：`http://127.0.0.1:8080`
 * **Mesh 命令生成器**：`http://127.0.0.1:8080/command-generator.html`
 * **考试时钟页面**：`http://127.0.0.1:8080/clock.html`
-* **服务健康检查**：
+* **本机服务健康检查**：
   * 软件验收接收服务：`http://127.0.0.1:8081/health`
   * 教室 IP 档案服务：`http://127.0.0.1:8088/health`
   * AI 排障代理服务：`http://127.0.0.1:8089/health`
+
+*(提示：如果你修改了 `deploy/nginx.conf`，记得执行 `docker compose restart ops-web` 使新配置生效。)*
 
 ### 方式二：本地 Python 直接启动（兼容 Windows / Linux）
 
@@ -113,7 +115,7 @@ pip install -r requirements.txt
 uvicorn src.ai_proxy:app --host 0.0.0.0 --port 8089
 ```
 
-启动后直接用浏览器打开 `web/ops-center.html`（或用 `python -m http.server 8080 --directory web` 访问 `http://127.0.0.1:8080/ops-center.html`），前端会自动请求同主机 `8081 / 8088 / 8089` 接口，无需手工修改代码中的 IP。
+启动后直接用浏览器双击打开 `web/ops-center.html`（`file://` 模式下前端会自动请求 `127.0.0.1:8081 / 8088 / 8089`，无需手工修改代码中的 IP）。
 
 ---
 

@@ -6,7 +6,7 @@ This project is a sanitized smart classroom operations platform built around thr
 
 | Service | File | Default Port | Tech Stack | Responsibility |
 | :--- | :--- | :---: | :--- | :--- |
-| `ops-web` | `web/` + `deploy/nginx.conf` | `8080` | Nginx + Static HTML/JS | Serves OPS CENTER dashboard, command generator, and exam clock |
+| `ops-web` | `web/` + `deploy/nginx.conf` | `8080` | Nginx + Static HTML/JS | Serves OPS CENTER dashboard, command generator, exam clock, and reverse-proxies `/api/`, `/db/`, `/ai/` over a single port |
 | `ops-data-receiver` | `src/server.py` | `8081` | Python stdlib (`ThreadingHTTPServer`) | Receives Scout reports (`POST /`), deploy receipts (`POST /receipt`), serves acceptance API (`GET /api/software-status`) |
 | `ops-ip-database` | `src/db_server.py` | `8088` | Python stdlib (`ThreadingHTTPServer`) | Manages custom classroom IP records (`GET /custom_rooms.json`, `POST /add_room`, `POST /delete_room`) |
 | `ops-ai-proxy` | `src/ai_proxy.py` | `8089` | FastAPI + Uvicorn + httpx | Proxies `POST /ai/chat` to Dify without exposing `DIFY_API_KEY`; supports built-in `DEMO_MODE` when no key is set |
@@ -16,7 +16,8 @@ This project is a sanitized smart classroom operations platform built around thr
 ```text
 User question
   -> OPS CENTER floating AI assistant (web/ops-center.html)
-  -> FastAPI backend proxy (POST :8089/ai/chat)
+  -> Nginx single-port reverse proxy (POST :8080/ai/chat)
+  -> FastAPI backend proxy (ops-ai-proxy :8089)
   -> Dify Chatflow (or offline DEMO_MODE fallback)
   -> Fault classifier prompt (dify/prompts/01-fault-classifier.txt)
   -> Conditional branch routing (6 domains + fallback)
