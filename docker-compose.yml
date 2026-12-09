@@ -4,6 +4,10 @@ services:
     container_name: ops-web
     ports:
       - "8080:80"
+    depends_on:
+      - ops-data-receiver
+      - ops-ip-database
+      - ops-ai-proxy
     volumes:
       - ./web:/usr/share/nginx/html:ro
       - ./examples:/usr/share/nginx/examples:ro
@@ -12,6 +16,7 @@ services:
 
   ops-data-receiver:
     build: .
+    image: smart-classroom-ops:local
     container_name: ops-data-receiver
     command: ["python", "src/server.py"]
     ports:
@@ -25,6 +30,7 @@ services:
 
   ops-ip-database:
     build: .
+    image: smart-classroom-ops:local
     container_name: ops-ip-database
     command: ["python", "src/db_server.py"]
     ports:
@@ -38,6 +44,7 @@ services:
 
   ops-ai-proxy:
     build: .
+    image: smart-classroom-ops:local
     container_name: ops-ai-proxy
     command: ["uvicorn", "src.ai_proxy:app", "--host", "0.0.0.0", "--port", "8089"]
     ports:

@@ -1128,11 +1128,12 @@
     // 👆👆👆 【配置区结束】👆👆👆
     // =========================================================================
 
-    const OPS_API_HOST = (window.location.hostname && window.location.hostname !== '') ? window.location.hostname : '127.0.0.1';
-    const OPS_API_PROTOCOL = window.location.protocol === 'https:' ? 'https:' : 'http:';
-    const OPS_DB_BASE = `${OPS_API_PROTOCOL}//${OPS_API_HOST}:8088`;
-    const OPS_RECEIVER_BASE = `${OPS_API_PROTOCOL}//${OPS_API_HOST}:8081`;
-    const OPS_AI_BASE = `${OPS_API_PROTOCOL}//${OPS_API_HOST}:8089`;
+    // Docker Compose 部署时自动走同源 Nginx 反向代理（仅需开放 8080 单端口）；
+    // 直接双击本地 file:// 打开时自动回退到 127.0.0.1 的本地服务端口。
+    const IS_FILE_MODE = window.location.protocol === 'file:';
+    const OPS_DB_BASE = IS_FILE_MODE ? 'http://127.0.0.1:8088' : '/db';
+    const OPS_RECEIVER_BASE = IS_FILE_MODE ? 'http://127.0.0.1:8081' : '';
+    const OPS_AI_BASE = IS_FILE_MODE ? 'http://127.0.0.1:8089' : '';
 
     let customRoomsData = [];
 
